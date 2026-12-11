@@ -5,7 +5,7 @@ from src.nav import screens as S
 from src.device.okscript import OkScriptDevice
 from src.run import observe as O
 from src.tasks.fullauto.AutoNightbookTask import AutoNightbookTask
-from src.tasks.fullauto.marker_walk import MarkerWalk
+from src.walk.marker_walk import MarkerWalk
 
 FRAMES = os.environ['DNA_FRAMES']
 PICK = ['000033', '000050', '000085', '000100', '000110', '000220', '000286', '000290', '000294', '000301', '000312', '000340']
@@ -24,10 +24,10 @@ class Probe(TaskTestCase):
             screen, info = S.classify(scr, atlas)
             plain = {k: v for k, v in info.items() if isinstance(v, (str, int, bool, type(None)))}
             try:
-                phase = O.observe(self.task)
+                phase = O.observe(OkScriptDevice(self.task))
             except Exception as e:
                 phase = 'error %s' % e
-            seen = MarkerWalk(self.task).find(self.task.frame)
+            seen = MarkerWalk(OkScriptDevice(self.task), 'lshift').find(self.task.frame)
             print('== %s screen=%s phase=%s marker=%s %s' % (name, screen, phase, seen, plain))
             if screen == 'start':
                 print('   entries', info.get('entries'), 'tiers', [(t['lv'], round(t['y'], 3)) for t in info.get('tiers', [])])

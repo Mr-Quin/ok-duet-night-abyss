@@ -99,7 +99,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         job = self.job()
         self.log_info(f"导航到{self.describe(job.target)}")
         try:
-            observer = Observer(self)
+            observer = Observer(OkScriptDevice(self))
             recorder = None
             if os.environ.get('DNA_DATASET') or os.environ.get('DNA_SHADOW'):
                 from harness import dataset

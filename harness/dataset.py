@@ -77,11 +77,11 @@ def install(observer):
     dataset = Dataset(root)
     look = observer.look
 
-    def recording_look(task):
-        phase = look(task)
+    def recording_look(dev):
+        phase = look(dev)
         # live: the loop has confirmed a run is going (navigator checked), so in_run here is not the open world
         loop = getattr(dataset, 'loop', None)
-        dataset.save(task.frame, 'phase', phase, live=bool(loop and loop.live))
+        dataset.save(dev.task.frame, 'phase', phase, live=bool(loop and loop.live))
         return phase
 
     observer.look = recording_look
@@ -98,7 +98,7 @@ def install(observer):
     graph.classify = recording_classify
 
     # what the defence walker sees: a crop around where it found the marker, and what it read there
-    from src.tasks.fullauto import marker_walk
+    from src.walk import marker_walk
     walk_dir = os.path.join(dataset.dir, 'walk')
     os.makedirs(walk_dir, exist_ok=True)
     walk_index = open(os.path.join(walk_dir, 'walk.jsonl'), 'a', encoding='utf-8')

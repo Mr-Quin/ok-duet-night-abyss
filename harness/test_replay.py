@@ -60,7 +60,7 @@ class TestReplay(TaskTestCase):
             self.set_image(path)
             t0 = time.perf_counter()
             if row['source'] == 'phase':
-                found = observe(self.task)
+                found = observe(OkScriptDevice(self.task))
             else:
                 found, _ = S.classify(OkScriptDevice(self.task).read(), atlas)
             timings[row['source']].append(time.perf_counter() - t0)

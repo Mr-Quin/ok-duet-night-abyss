@@ -60,10 +60,10 @@ def install(observer):
     shadow = Shadow(folder)
     look = observer.look
 
-    def shadowed_look(task):
-        phase = look(task)
-        if task.frame is not None:
-            shadow.check(task.frame, phase)
+    def shadowed_look(dev):
+        phase = look(dev)
+        if dev.task.frame is not None:
+            shadow.check(dev.task.frame, phase)
         return phase
 
     observer.look = shadowed_look
