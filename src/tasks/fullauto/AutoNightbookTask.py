@@ -10,11 +10,11 @@ import time
 from qfluentwidgets import FluentIcon
 
 from src.evidence import checkpoint
-from src.nav import Letter, Mission, Nav, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered, World
+from src.device.okscript import OkScriptDevice
+from src.nav import CACHE_PATH, Letter, Mission, Nav, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered, World
 from src.nav import screens as S
 from src.run.claims import Claimer
 from src.nav import text_zh as T
-from src.nav.okscript import CACHE_PATH, OkScriptBackend
 from src.routine.steps import ENDLESS, LETTERS_LEFT, RESULT
 from src.run.loop import Job, JobStopped, RunLoop, UnsupportedMission
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -85,7 +85,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
     @property
     def nav(self):
         if self._nav is None:
-            self._nav = Nav(OkScriptBackend(self), log=self.log_info, cache_path=CACHE_PATH)
+            self._nav = Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH)
         return self._nav
 
     def run(self):

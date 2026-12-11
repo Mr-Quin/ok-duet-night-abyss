@@ -1,17 +1,20 @@
 """导航层对外的接口：不管游戏现在在哪个界面，把它带到目标界面，然后交还控制。
 
-    nav = Nav(OkScriptBackend(task))
+    nav = Nav(OkScriptDevice(task))
     nav.go(Nightbook(65, row=2))   # 从任意界面出发，包括局内
     ...功能从开始界面接手...
 
 路上遇到正在进行的一局时，在不损失奖励的时机离开：轮次弹窗撤离、结算界面退出，
 或者在本局还没有任何奖励时放弃。
 """
+import os
 from dataclasses import dataclass, field
 
 from src.nav import screens as S
 from src.nav.graph import NavError
 from src.nav.navigator import Navigator
+
+CACHE_PATH = os.path.join('configs', 'nav_cache.json')
 
 
 @dataclass

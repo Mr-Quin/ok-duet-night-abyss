@@ -1,14 +1,11 @@
-"""基于 ok-script 任务的导航后端。"""
-import os
-
-from src.nav.backend import Backend
+"""ok-script 任务上的 Device。"""
+from src.device.base import Device
 
 # 鼠标在两次点击之间停在这里：悬停的页签和行会高亮得和选中差不多，干扰选中判断
 PARK = (0.97, 0.5)
-CACHE_PATH = os.path.join('configs', 'nav_cache.json')
 
 
-class OkScriptBackend(Backend):
+class OkScriptDevice(Device):
     def __init__(self, task, ocr_height=1080, threshold=0.6):
         self.task = task
         self.ocr_height = ocr_height
