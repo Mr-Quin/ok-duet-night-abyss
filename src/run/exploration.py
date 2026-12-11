@@ -4,6 +4,7 @@
 """
 import re
 
+from src.device.okscript import OkScriptDevice
 from src.run.expulsion import PROGRESS_BOX, Expulsion
 from src.walk.marker_walk import STEER, MarkerWalk
 
@@ -40,7 +41,7 @@ class Exploration(Expulsion):
             task.log_info("装置已经打开，接着攒血清")
             self.restart_timer()
             return True
-        walker = MarkerWalk(task, self.clock)
+        walker = self.walker()
         seen = walker.wait_for_marker(timeout=10)
         if seen is None:
             task.log_info("没找到装置的标记，放弃这一局")
@@ -54,6 +55,9 @@ class Exploration(Expulsion):
             return False
         self.restart_timer()
         return True
+
+    def walker(self):
+        return MarkerWalk(OkScriptDevice(self.task), self.task.get_dodge_key(), self.clock)
 
     def operate(self, walker):
         task = self.task

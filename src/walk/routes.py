@@ -118,31 +118,31 @@ def _write(path, data):
         json.dump(data, f)
 
 
-def play(task, route):
-    """按时间线重放一条路线，结束时松开所有还按着的键。"""
-    t0, held, dodge = time.time(), [], task.get_dodge_key()
+def play(dev, route, dodge):
+    """按时间线重放一条路线，结束时松开所有还按着的键。dodge 是闪避键。"""
+    t0, held = time.time(), []
     try:
         for step in route.steps:
             wait = step['t'] - (time.time() - t0)
             if wait > 0:
-                task.sleep(wait)
+                dev.sleep(wait)
             if 'down' in step:
                 key = KEY_NAMES.get(step['down'], step['down'])
                 if key == dodge and not any(k in MOVE_KEYS for k in held):
                     # 不带方向的闪避是向后撤
                     continue
-                task.send_key_down(key)
+                dev.key_down(key)
                 held.append(key)
             elif 'up' in step:
                 key = KEY_NAMES.get(step['up'], step['up'])
                 if key in MOVE_KEYS and dodge in held:
-                    task.send_key_up(dodge)
+                    dev.key_up(dodge)
                     held.remove(dodge)
                 if key in held:
-                    task.send_key_up(key)
+                    dev.key_up(key)
                     held.remove(key)
             elif 'turn' in step:
-                task.move_mouse_relative(step['turn'][0], step['turn'][1])
+                dev.turn(step['turn'][0], step['turn'][1])
     finally:
         for key in sorted(held, key=lambda k: k in MOVE_KEYS):
-            task.send_key_up(key)
+            dev.key_up(key)
