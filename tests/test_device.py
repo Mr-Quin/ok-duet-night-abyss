@@ -35,6 +35,13 @@ class FakeTask:
     def screenshot(self, name, frame=None):
         self.calls.append(('screenshot', name))
 
+    def box_of_screen(self, x0, y0, x1, y1, name=None):
+        return (x0, y0, x1, y1)
+
+    def find_one(self, label, frame=None, box=None, threshold=0):
+        self.calls.append(('find_one', label, box, threshold))
+        return object() if label == 'here' else None
+
     def ocr(self, frame=None, target_height=0, threshold=0):
         self.calls.append(('ocr', threshold))
         return [Box(' 29米 ')]
@@ -61,6 +68,13 @@ class TestOkScriptDevice(unittest.TestCase):
         self.assertEqual([i['t'] for i in self.dev.ocr(img, threshold=0.5)], ['29米'])
         self.dev.ocr(img)
         self.assertEqual([c for c in self.task.calls if c[0] == 'ocr'], [('ocr', 0.5), ('ocr', 0.6)])
+
+    def test_find_is_a_template_match_on_the_given_frame(self):
+        img = np.zeros((900, 1600, 3), np.uint8)
+        self.assertTrue(self.dev.find(img, 'here', region=(0.1, 0.2, 0.3, 0.4)))
+        self.assertFalse(self.dev.find(img, 'gone', threshold=0.9))
+        self.assertEqual(self.task.calls, [('find_one', 'here', (0.1, 0.2, 0.3, 0.4), 0),
+                                           ('find_one', 'gone', None, 0.9)])
 
     def test_log_and_snapshot(self):
         self.dev.log('hi')
