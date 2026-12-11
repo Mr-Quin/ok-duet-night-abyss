@@ -1,7 +1,7 @@
-"""导航层对自动化框架的全部依赖：截图、OCR 和几种输入。
+"""我们的各层对自动化框架的全部依赖：截图、OCR 和几种输入。
 
 坐标一律用占游戏画面宽高的比例（0~1），和截图分辨率无关。接入新框架只需要实现
-`Backend` 的抽象方法，ok-script 的实现见 okscript.py。
+`Device` 的抽象方法，ok-script 的实现见 okscript.py。
 """
 import re
 import time
@@ -68,7 +68,7 @@ class Screen:
         return float(crop.mean()) if crop.size else 0.0
 
 
-class Backend:
+class Device:
     """子类实现 frame / ocr / click / key / scroll，其余方法有通用实现。"""
 
     def frame(self):
