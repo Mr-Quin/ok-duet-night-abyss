@@ -5,9 +5,9 @@
 import os
 import time
 
-from src.tasks.fullauto import routes
-from src.tasks.fullauto.marker_walk import MarkerWalk
-from src.tasks.fullauto.minimap import MapLibrary
+from src.walk import routes
+from src.walk.marker_walk import MarkerWalk
+from src.walk.minimap import MapLibrary
 
 RESET_WAVE_WAIT = 25
 

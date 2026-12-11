@@ -5,7 +5,7 @@
 import re
 
 from src.run.expulsion import PROGRESS_BOX, Expulsion
-from src.tasks.fullauto.marker_walk import STEER, MarkerWalk
+from src.walk.marker_walk import STEER, MarkerWalk
 
 # 走到装置前时右边出现的「F ▸ 操作」提示。标记旁的「操作装置」也会落进这个框，不能算
 PROMPT_BOX = (0.55, 0.45, 0.85, 0.55)

@@ -6,7 +6,7 @@ import unittest
 import cv2
 import numpy as np
 
-from src.tasks.fullauto import minimap as M
+from src.walk import minimap as M
 
 
 def frame_with(mini, width=2560, height=1440):
