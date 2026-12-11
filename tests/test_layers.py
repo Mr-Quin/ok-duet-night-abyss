@@ -4,7 +4,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OURS = ('src/device', 'src/nav', 'src/run', 'src/routine')
+OURS = ('src/device', 'src/nav', 'src/run', 'src/routine', 'src/walk')
 FORBIDDEN = ('ok', 'src.tasks')
 ADAPTERS = {'src/device/okscript.py'}
 
@@ -12,10 +12,6 @@ ADAPTERS = {'src/device/okscript.py'}
 DEBT = {
     ('src/run/loop.py', 'ok'),
     ('src/run/loop.py', 'src.tasks.CommissionsTask'),
-    ('src/run/defence.py', 'src.tasks.fullauto'),
-    ('src/run/defence.py', 'src.tasks.fullauto.marker_walk'),
-    ('src/run/defence.py', 'src.tasks.fullauto.minimap'),
-    ('src/run/exploration.py', 'src.tasks.fullauto.marker_walk'),
     ('src/routine/runner.py', 'ok.task.exceptions'),
     ('src/routine/editor_dialog.py', 'ok.ui.qt.tasks.ConfigItemFactory'),
 }
