@@ -7,47 +7,39 @@ import unittest
 import cv2
 import numpy as np
 
+from src.device import Device
 from src.walk import marker_walk as MW
 from src.walk import routes as R
 
 
-class FakeTask:
+class FakeDevice(Device):
     def __init__(self):
         self.actions = []
 
-    def get_dodge_key(self):
-        return 'lshift'
-
-    def next_frame(self):
+    def frame(self):
         return None
-
-    def log_info(self, msg):
-        pass
-
-    def screenshot(self, name, frame=None):
-        pass
 
     def sleep(self, seconds):
         pass
 
-    def send_key_down(self, key):
-        self.actions.append(('down', key))
+    def key_down(self, name):
+        self.actions.append(('down', name))
 
-    def send_key_up(self, key):
-        self.actions.append(('up', key))
+    def key_up(self, name):
+        self.actions.append(('up', name))
 
-    def send_key(self, key, down_time=0.02):
-        self.actions.append(('key', key))
+    def key(self, name, hold=None):
+        self.actions.append(('key', name))
 
-    def move_mouse_relative(self, dx, dy):
+    def turn(self, dx, dy):
         self.actions.append(('turn', dx, dy))
 
 
 class ScriptedWalk(MW.MarkerWalk):
     """find() 依次给出脚本里的 (标记偏移, 米数)，用完后重复最后一个。"""
 
-    def __init__(self, task, seen):
-        self.task, self.seen, self.last_y, self.steps = task, list(seen), 0.3, []
+    def __init__(self, dev, seen):
+        self.dev, self.dodge, self.seen, self.last_y, self.steps = dev, 'lshift', list(seen), 0.3, []
         # 每读一次钟走半秒，走路的循环每一拍都会读
         self.now = 0.0
         self.clock = self.tick
@@ -63,7 +55,7 @@ class ScriptedWalk(MW.MarkerWalk):
 class TestMarkerWalk(unittest.TestCase):
 
     def test_turns_toward_the_marker_and_stops_on_arrival(self):
-        task = FakeTask()
+        task = FakeDevice()
         self.assertTrue(ScriptedWalk(task, [(0.3, 40), (0.0, 20), (0.0, 5)]).run((0.3, 40)))
         turns = [a for a in task.actions if a[0] == 'turn']
         self.assertTrue(turns and turns[0][1] > 0)
@@ -71,41 +63,41 @@ class TestMarkerWalk(unittest.TestCase):
         self.assertEqual(task.actions[:2], [('down', 'w'), ('down', 'lshift')])
 
     def test_jumps_when_stuck_then_gives_up(self):
-        task = FakeTask()
+        task = FakeDevice()
         self.assertFalse(ScriptedWalk(task, [(0.0, 23)]).run((0.0, 23)))
         self.assertEqual(task.actions.count(('key', 'space')), MW.MAX_JUMPS)
         self.assertEqual(task.actions[-2:], [('up', 'lshift'), ('up', 'w')])
 
     def test_a_distance_that_drops_impossibly_fast_is_not_an_arrival(self):
-        task = FakeTask()
+        task = FakeDevice()
         walker = ScriptedWalk(task, [(0.0, 3), (0.0, 30), (0.0, 26), (0.0, 5)])
         self.assertTrue(walker.run((0.0, 35)))
         # 35 米后 0.5 秒读到 3 米是读错了，要一直走到真正读到 5 米
         self.assertEqual(walker.seen, [(0.0, 5)])
 
     def test_stops_when_the_target_gets_much_farther_than_it_was(self):
-        task = FakeTask()
+        task = FakeDevice()
         walker = ScriptedWalk(task, [(0.0, 30), (0.0, 22), (0.0, 40), (0.0, 41), (0.0, 5)])
         self.assertFalse(walker.run((0.0, 35)))
         self.assertEqual(walker.seen, [(0.0, 5)])
 
     def test_one_far_reading_is_not_a_fall(self):
-        walker = ScriptedWalk(FakeTask(), [(0.0, 30), (0.0, 22), (0.0, 72), (0.0, 20), (0.0, 5)])
+        walker = ScriptedWalk(FakeDevice(), [(0.0, 30), (0.0, 22), (0.0, 72), (0.0, 20), (0.0, 5)])
         self.assertTrue(walker.run((0.0, 35)))
 
     def test_turns_back_toward_a_marker_that_slid_out_of_view(self):
-        task = FakeTask()
+        task = FakeDevice()
         self.assertTrue(ScriptedWalk(task, [(-0.6, 8), None, (-0.1, 6), (0.0, 2)]).run((-0.6, 9), arrive=2))
         turns = [a[1] for a in task.actions if a[0] == 'turn']
         # 看着标记往左转，标记丢了再朝左转一次
         self.assertEqual(sum(1 for dx in turns if dx < 0), 3)
 
     def test_a_marker_that_vanishes_up_close_means_the_wave_started(self):
-        self.assertTrue(ScriptedWalk(FakeTask(), [(0.0, 5), None]).run((0.0, 9), arrive=2))
-        self.assertFalse(ScriptedWalk(FakeTask(), [(0.0, 20), None]).run((0.0, 25)))
+        self.assertTrue(ScriptedWalk(FakeDevice(), [(0.0, 5), None]).run((0.0, 9), arrive=2))
+        self.assertFalse(ScriptedWalk(FakeDevice(), [(0.0, 20), None]).run((0.0, 25)))
 
     def test_the_walk_is_recorded_as_a_replayable_timeline(self):
-        walker = ScriptedWalk(FakeTask(), [(0.3, 40), (0.0, 5)])
+        walker = ScriptedWalk(FakeDevice(), [(0.3, 40), (0.0, 5)])
         walker.run((0.3, 40))
         self.assertEqual(walker.steps[0]['down'], 'w')
         self.assertTrue(any('turn' in s for s in walker.steps))
@@ -169,8 +161,8 @@ class TestRoutes(unittest.TestCase):
         lib = R.RouteLibrary(shipped_dir=None, learned_dir=self.folder)
         lib.save(self.room, (0, 0), [{'t': 0, 'down': 'w'}, {'t': 0.1, 'turn': [10, -2]},
                                      {'t': 0.2, 'down': 'shift_l'}, {'t': 0.3, 'down': 'f'}, {'t': 0.4, 'up': 'f'}], name='room')
-        task = FakeTask()
-        R.play(task, lib.routes[-1])
+        task = FakeDevice()
+        R.play(task, lib.routes[-1], 'lshift')
         self.assertEqual(task.actions, [('down', 'w'), ('turn', 10, -2), ('down', 'lshift'), ('down', 'f'), ('up', 'f'),
                                         ('up', 'lshift'), ('up', 'w')])
 
@@ -178,8 +170,8 @@ class TestRoutes(unittest.TestCase):
         lib = R.RouteLibrary(shipped_dir=None, learned_dir=self.folder)
         lib.save(self.room, (0, 0), [{'t': 0, 'down': 'shift_l'}, {'t': 0, 'down': 'w'}, {'t': 0.1, 'down': 'shift_l'},
                                      {'t': 0.2, 'up': 'w'}, {'t': 0.3, 'up': 'shift_l'}], name='room')
-        task = FakeTask()
-        R.play(task, lib.routes[-1])
+        task = FakeDevice()
+        R.play(task, lib.routes[-1], 'lshift')
         self.assertEqual(task.actions, [('down', 'w'), ('down', 'lshift'), ('up', 'lshift'), ('up', 'w')])
 
     def test_the_shipped_grapple_route_loads(self):

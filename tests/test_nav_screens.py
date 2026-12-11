@@ -129,7 +129,7 @@ class TestNavScreens(TaskTestCase):
 
     def test_marker_and_distance(self):
         self.set_image(NAV + 'dungeon_to_objective.png')
-        seen = MarkerWalk(self.task).find(self.task.frame)
+        seen = MarkerWalk(OkScriptDevice(self.task), 'lshift').find(self.task.frame)
         self.assertIsNotNone(seen)
         x, metres = seen
         self.assertLess(abs(x), 0.1)
