@@ -99,6 +99,10 @@ class Device:
         """按鼠标的相对移动转镜头，转多少还要看游戏里的灵敏度设置。"""
         raise NotImplementedError
 
+    def find(self, img, label, region=None, threshold=None):
+        """img 上 region 里有没有模板 label。region 是比例坐标；不给时在模板截取的位置附近找。"""
+        raise NotImplementedError
+
     def scroll(self, x, y, notches):
         """notches 为正时向上滚，和鼠标滚轮一致。"""
         raise NotImplementedError

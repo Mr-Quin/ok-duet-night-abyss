@@ -45,6 +45,10 @@ class OkScriptDevice(Device):
     def turn(self, dx, dy):
         self.task.move_mouse_relative(dx, dy)
 
+    def find(self, img, label, region=None, threshold=None):
+        box = None if region is None else self.task.box_of_screen(*region, name=label)
+        return self.task.find_one(label, frame=img, box=box, threshold=threshold or 0) is not None
+
     def log(self, msg):
         self.task.log_info(msg)
 
