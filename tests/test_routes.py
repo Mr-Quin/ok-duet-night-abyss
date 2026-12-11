@@ -7,8 +7,8 @@ import unittest
 import cv2
 import numpy as np
 
-from src.tasks.fullauto import marker_walk as MW
-from src.tasks.fullauto import routes as R
+from src.walk import marker_walk as MW
+from src.walk import routes as R
 
 
 class FakeTask:
