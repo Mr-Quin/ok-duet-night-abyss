@@ -11,7 +11,7 @@ raise Unexplored, meaning the recording does not cover that path.
 """
 import cv2
 
-from src.nav.backend import Backend, Screen
+from src.device import Device, Screen
 
 from harness.world import World, region_key, same_action
 
@@ -26,7 +26,7 @@ class Diverged(AssertionError):
     pass
 
 
-class Recorded(Backend):
+class Recorded(Device):
     """Inputs go into a buffer that the recorded world is checked or advanced against."""
 
     def click(self, x, y):

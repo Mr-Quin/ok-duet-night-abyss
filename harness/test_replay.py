@@ -19,7 +19,7 @@ from ok.test.TaskTestCase import TaskTestCase
 
 from src.config import config
 from src.nav import screens as S
-from src.nav.okscript import OkScriptBackend
+from src.device.okscript import OkScriptDevice
 from src.run.observe import observe
 from src.tasks.fullauto.AutoNightbookTask import AutoNightbookTask
 
@@ -62,7 +62,7 @@ class TestReplay(TaskTestCase):
             if row['source'] == 'phase':
                 found = observe(self.task)
             else:
-                found, _ = S.classify(OkScriptBackend(self.task).read(), atlas)
+                found, _ = S.classify(OkScriptDevice(self.task).read(), atlas)
             timings[row['source']].append(time.perf_counter() - t0)
             counts[row['source'], found == row['label']] += 1
             if found != row['label']:
@@ -79,7 +79,7 @@ class TestReplay(TaskTestCase):
         self.assertGreaterEqual(agreement, MIN_AGREEMENT, '%d of %d frames disagree' % (len(misses), total))
 
     def test_the_book_level_column_reads_on_recorded_book_pages(self):
-        from src.nav.backend import Screen
+        from src.device import Screen
         read = total = 0
         for path, row in recorded(ROOT):
             info = row.get('info') or {}
@@ -88,7 +88,7 @@ class TestReplay(TaskTestCase):
             if not os.path.exists(path):
                 continue
             self.set_image(path)
-            backend = OkScriptBackend(self.task)
+            backend = OkScriptDevice(self.task)
             scr = backend.read()
             levels = S.level_positions(Screen(scr.img, backend.ocr_region(scr, *S.LEVEL_COLUMN)))
             total += 1

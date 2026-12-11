@@ -2,7 +2,7 @@ import os
 from ok.test.TaskTestCase import TaskTestCase
 from src.config import config
 from src.nav import screens as S
-from src.nav.okscript import OkScriptBackend
+from src.device.okscript import OkScriptDevice
 from src.run import observe as O
 from src.tasks.fullauto.AutoNightbookTask import AutoNightbookTask
 from src.tasks.fullauto.marker_walk import MarkerWalk
@@ -20,7 +20,7 @@ class Probe(TaskTestCase):
         for name in PICK:
             path = os.path.join(FRAMES, name + '.jpg')
             self.set_image(path)
-            scr = OkScriptBackend(self.task).read()
+            scr = OkScriptDevice(self.task).read()
             screen, info = S.classify(scr, atlas)
             plain = {k: v for k, v in info.items() if isinstance(v, (str, int, bool, type(None)))}
             try:

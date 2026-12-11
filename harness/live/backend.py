@@ -7,7 +7,7 @@ import urllib.request
 import cv2
 import numpy as np
 
-from src.nav.backend import Backend
+from src.device import Device
 
 SERVICE = 'http://127.0.0.1:8770'
 OCR_WIDTH = 1920
@@ -18,7 +18,7 @@ class NotFocused(RuntimeError):
     pass
 
 
-class LiveBackend(Backend):
+class LiveBackend(Device):
     def __init__(self, service=SERVICE):
         self.service = service
         self._ocr = None

@@ -15,7 +15,7 @@ import numpy as np
 
 from src.nav import Nav, NavError, targets
 from src.nav import screens as S
-from src.nav.backend import Screen
+from src.device import Screen
 
 from harness import privacy
 from harness.sim import TraceBackend

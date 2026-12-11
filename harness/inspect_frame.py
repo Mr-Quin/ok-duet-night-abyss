@@ -12,7 +12,7 @@ from ok.test.TaskTestCase import TaskTestCase
 
 from src.config import config
 from src.nav import screens as S
-from src.nav.okscript import OkScriptBackend
+from src.device.okscript import OkScriptDevice
 from src.tasks.fullauto.AutoNightbookTask import AutoNightbookTask
 
 
@@ -24,7 +24,7 @@ class InspectFrames(TaskTestCase):
         region = [float(v) for v in os.environ.get('DNA_REGION', '0,0,1,1').split(',')]
         for path in filter(None, os.environ.get('DNA_FRAMES', '').split(';')):
             self.set_image(path)
-            scr = OkScriptBackend(self.task).read()
+            scr = OkScriptDevice(self.task).read()
             screen, info = S.classify(scr, S.load_atlas())
             print('== %s -> %s %s' % (path, screen, {k: v for k, v in info.items() if isinstance(v, (str, int, bool))}))
             for i in sorted(scr.items, key=lambda i: (round(i['y'], 2), i['x'])):

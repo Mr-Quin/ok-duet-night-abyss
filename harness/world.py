@@ -120,7 +120,7 @@ class World:
         visit matches the state's copy.
         """
         from src.nav import screens as S
-        from src.nav.backend import Screen
+        from src.device import Screen
         img, items = privacy.mask(scr.img, scr.items, screen, info)
         h = int(img.shape[0] * SAVE_WIDTH / img.shape[1])
         img = cv2.resize(img, (SAVE_WIDTH, h), interpolation=cv2.INTER_AREA)

@@ -4,7 +4,7 @@ import numpy as np
 from ok.test.TaskTestCase import TaskTestCase
 from src.config import config
 from src.nav import screens as S
-from src.nav.okscript import OkScriptBackend
+from src.device.okscript import OkScriptDevice
 from src.tasks.fullauto.AutoNightbookTask import AutoNightbookTask
 from harness import privacy
 
@@ -37,7 +37,7 @@ class Make(TaskTestCase):
         for name, out in NAV.items():
             path = os.path.join(FRAMES, name + '.jpg')
             self.set_image(path)
-            scr = OkScriptBackend(self.task).read()
+            scr = OkScriptDevice(self.task).read()
             screen, info = S.classify(scr, S.load_atlas())
             img = cv2.imread(path)
             masked, _ = privacy.mask(img, [], screen, info)
