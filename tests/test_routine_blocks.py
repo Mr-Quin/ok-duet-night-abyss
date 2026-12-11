@@ -3,7 +3,7 @@ import datetime
 import unittest
 
 from src.nav import text_zh as T
-from src.nav.backend import Screen
+from src.device import Screen
 from src.routine.game import Game, letter_facts
 from src.routine.runner import StepFailed, run_steps
 from src.routine.steps import (Check, If, Loop, Step, StepError, TaskSpec, Wait, dump_steps, parse_steps)

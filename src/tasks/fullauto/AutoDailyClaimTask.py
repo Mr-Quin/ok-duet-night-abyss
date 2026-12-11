@@ -4,9 +4,9 @@
 """
 from qfluentwidgets import FluentIcon
 
-from src.nav import Nav, NavError
+from src.device.okscript import OkScriptDevice
+from src.nav import CACHE_PATH, Nav, NavError
 from src.run.claims import PAGES, Claimer
-from src.nav.okscript import CACHE_PATH, OkScriptBackend
 from src.evidence import checkpoint
 from src.tasks.BaseDNATask import BaseDNATask
 
@@ -34,7 +34,7 @@ class AutoDailyClaimTask(BaseDNATask):
             self.executor.interaction.activate()
         self.sleep(0.5)
         self.move_mouse_to_safe_position(save_current_pos=False)
-        nav = Nav(OkScriptBackend(self), log=self.log_info, cache_path=CACHE_PATH)
+        nav = Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH)
         names = [name for name in PAGES if self.config.get(name, True)]
         try:
             claimed = Claimer(nav, log=self.log_info).run(names)
