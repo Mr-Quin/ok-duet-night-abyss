@@ -278,6 +278,6 @@ class RunLoop:
             if self.nav.dismiss_popup():
                 return
         if now - max(self.observer.since, self.renavigated_at) >= STALL_SECONDS:
-            self.task.log_info(f"停在认不出的画面 {STALL_SECONDS} 秒，重新导航到关卡")
+            checkpoint(self.task, f'run{self.runs_done + 1}-stalled', f"停在认不出的画面 {STALL_SECONDS} 秒，重新导航到关卡")
             self.enter()
             self.renavigated_at = self.clock()

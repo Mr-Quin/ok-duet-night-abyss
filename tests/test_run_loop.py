@@ -40,6 +40,14 @@ class FakeTask:
         raise AttributeError(name)
 
 
+class Evidence:
+    def __init__(self):
+        self.slugs = []
+
+    def record(self, slug, text, frame=None):
+        self.slugs.append(slug)
+
+
 class FakeNav:
     def __init__(self, mode, in_run=True, popups=0):
         self.mode = mode
@@ -305,6 +313,12 @@ class TestRunLoop(unittest.TestCase):
     def test_an_unrecognised_screen_for_too_long_navigates_back(self):
         task, nav, loop, _, _ = run([O.OTHER, O.IN_RUN, O.RESULT], L.Job('target', runs=1), hold=120)
         self.assertEqual([c for c in nav.calls if c == ('go', 'target')], [('go', 'target')] * 2)
+
+    def test_the_unrecognised_screen_is_kept_before_navigating_back(self):
+        task = FakeTask()
+        task.evidence, task.frame = Evidence(), None
+        run([O.OTHER, O.IN_RUN, O.RESULT], L.Job('target', runs=1), hold=120, task=task)
+        self.assertIn('run1-stalled', task.evidence.slugs)
 
     def test_a_notice_over_the_run_is_closed_without_leaving_the_run(self):
         frames = [O.IN_RUN] * 4 + [O.OTHER] * 50 + [O.IN_RUN] * 4 + [O.RESULT] * 4
