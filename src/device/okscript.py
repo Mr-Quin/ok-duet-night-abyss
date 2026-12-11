@@ -23,7 +23,8 @@ class OkScriptDevice(Device):
                 for b in boxes if b.name and b.name.strip()]
 
     def click(self, x, y):
-        self.task.click_relative(x, y)
+        # 局内的轮次弹窗不认 click_relative 那种一下就松开的点击
+        self.task.click_relative_random(x, y, x, y)
         self.task.sleep(0.15)
         self.park()
 
