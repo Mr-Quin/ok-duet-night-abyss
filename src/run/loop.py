@@ -7,6 +7,7 @@ import time
 from dataclasses import dataclass
 
 from ok import TaskDisabledException
+from src.device.okscript import OkScriptDevice
 from src.nav import NavError, NoLetters, NoSuchEntry, NotOffered, World
 from src.evidence import checkpoint
 from src.run import observe as O
@@ -67,7 +68,7 @@ class RunLoop:
         self.between_runs = between_runs
         self.between_at = float('-inf')
         self.behaviours = behaviours
-        self.observer = observer or O.Observer(task)
+        self.observer = observer or O.Observer(OkScriptDevice(task))
         self.clock = clock
         self.behaviour = None
         self.mode = ''
