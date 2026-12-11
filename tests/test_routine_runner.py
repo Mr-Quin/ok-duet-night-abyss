@@ -153,7 +153,7 @@ class TestRoutineTaskRun(unittest.TestCase):
     def run_routine(self, task, preflight=None):
         self.evidence = FakeEvidence()
         with mock.patch.object(R, 'communicate') as communicate, \
-                mock.patch.object(R, 'OkScriptBackend'), \
+                mock.patch.object(R, 'OkScriptDevice'), \
                 mock.patch.object(R, 'Evidence', return_value=self.evidence), \
                 mock.patch.object(R, 'wait_for_game', side_effect=preflight) as wait:
             try:

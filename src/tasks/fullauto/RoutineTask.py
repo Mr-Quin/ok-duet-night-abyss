@@ -5,8 +5,8 @@ from qfluentwidgets import FluentIcon
 
 from ok import TaskDisabledException
 from ok.core.events import communicate
-from src.nav import Nav
-from src.nav.okscript import CACHE_PATH, OkScriptBackend
+from src.device.okscript import OkScriptDevice
+from src.nav import CACHE_PATH, Nav
 from src.evidence import Evidence, checkpoint
 from src.routine.game import Game
 from src.routine.preflight import ANTI_CHEAT, Blocked, wait_for_game
@@ -66,7 +66,7 @@ class RoutineTask(BaseDNATask):
         if hasattr(self.executor.interaction, 'activate'):
             self.executor.interaction.activate()
         try:
-            wait_for_game(OkScriptBackend(self), self.log_info)
+            wait_for_game(OkScriptDevice(self), self.log_info)
         except Blocked as e:
             checkpoint(self, 'blocked', f"启动时停下：{e}。画面上的文字：{' '.join(e.texts)}", notify=True)
             # 反作弊报错留着给人看，关掉游戏等下次定时任务再开就等于重试了
@@ -74,7 +74,7 @@ class RoutineTask(BaseDNATask):
                 self.close_if_exit()
             raise Exception(f"启动时停下：{e}")
         checkpoint(self, 'ready', "游戏可以操作了，开始跑步骤")
-        game = Game(lambda: Nav(OkScriptBackend(self), log=self.log_info, cache_path=CACHE_PATH))
+        game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH))
         try:
             results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game)
         except StepFailed as e:
