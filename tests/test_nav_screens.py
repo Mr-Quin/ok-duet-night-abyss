@@ -57,6 +57,7 @@ PHASES = {
     'nav/reward_popup.png': O.OTHER,
     'nav/round_dialog_auto.png': O.ROUND_DIALOG,
     'nav/round_dialog_auto_done.png': O.ROUND_DIALOG,
+    'nav/result_battle_stats.jpg': O.RESULT,
     'nav/start_letter.png': O.START,
     'nav/start_mission_lv60.png': O.START,
     'nav/start_nightbook_lv30.png': O.START,
