@@ -7,7 +7,7 @@ from src.nav import (BookSection, CommissionTab, Letter, MainMenu, Mission, Nav,
                      NotOffered, Page, World, WrongMission)
 from src.nav import screens as S
 from src.nav import text_zh as T
-from src.nav.backend import Backend, Screen
+from src.device import Device, Screen
 from src.nav import edges as E
 from src.nav.edges import open_nightbook_row, same_name
 from src.nav import graph
@@ -22,7 +22,7 @@ def screen(*texts):
     return Screen(BLANK, [{'t': t, 'x': x, 'y': y} for t, x, y in texts])
 
 
-class FakeBackend(Backend):
+class FakeBackend(Device):
     def __init__(self):
         self.actions = []
 

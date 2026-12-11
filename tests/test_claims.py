@@ -6,7 +6,7 @@ import numpy as np
 
 from src.run import claims as C
 from src.nav import text_zh as T
-from src.nav.backend import Screen
+from src.device import Screen
 
 W, H = 1600, 900
 

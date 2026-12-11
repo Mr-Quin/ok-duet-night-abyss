@@ -7,7 +7,7 @@ from ok.test.TaskTestCase import TaskTestCase
 from src.config import config
 from src.nav import screens as S
 from src.nav import text_zh as T
-from src.nav.okscript import OkScriptBackend
+from src.device.okscript import OkScriptDevice
 from src.run import exploration as X
 from src.run import observe as O
 from src.tasks.AutoDefence import AutoDefence
@@ -27,7 +27,7 @@ class TestNavScreens(TaskTestCase):
 
     def read(self, path):
         self.set_image(path)
-        backend = OkScriptBackend(self.task)
+        backend = OkScriptDevice(self.task)
         scr = backend.read()
         return scr, S.classify(scr, S.load_atlas())
 

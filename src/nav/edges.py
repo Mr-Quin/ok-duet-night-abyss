@@ -4,7 +4,7 @@ import re
 from src.nav import graph
 from src.nav import screens as S
 from src.nav import text_zh as T
-from src.nav.backend import Screen
+from src.device import Screen
 from src.nav.graph import NavError, NoLetters, NoSuchEntry, NotOffered
 
 
