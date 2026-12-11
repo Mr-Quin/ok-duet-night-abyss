@@ -11,7 +11,7 @@ from src.device.okscript import OkScriptDevice
 from src.run import exploration as X
 from src.run import observe as O
 from src.tasks.AutoDefence import AutoDefence
-from src.tasks.fullauto.marker_walk import MarkerWalk
+from src.walk.marker_walk import MarkerWalk
 
 NAV = 'tests/images/nav/'
 IMAGES = 'tests/images/'
