@@ -1,4 +1,4 @@
-"""一局里现在处在哪个阶段，只用模板判断，每一拍都能看。
+"""一局里现在处在哪个阶段，主要用模板判断，每一拍都能看。
 
 每个阶段是一帧画面上的一个条件，按顺序看，第一个成立的就是。认不出来的（加载、菜单、
 别的弹窗）都算 OTHER，交给导航去认。
@@ -26,6 +26,19 @@ def shows(*labels):
     return lambda dev, img: any(dev.find(img, label, region(label)) for label in labels)
 
 
+# 结算界面右下角的两个按钮
+RESULT_BUTTONS_REGION = (0.55, 0.84, 1.0, 0.92)
+RESULT_BUTTONS = ('再次进行', '退出委托')
+
+
+def result_buttons(dev, img):
+    # 带战斗数据统计的结算界面上，「再次进行」的图标和模板对不上，只能按字认
+    H, W = img.shape[:2]
+    x0, y0, x1, y1 = RESULT_BUTTONS_REGION
+    crop = img[int(y0 * H):int(y1 * H), int(x0 * W):int(x1 * W)]
+    return any(b in i['t'] for i in dev.ocr(crop) for b in RESULT_BUTTONS)
+
+
 def in_team(dev, img):
     # 盖着 HUD 的 ESC 菜单也算局内；HUD 左上角的等级没认出来时，再看右下角的终结技键
     if dev.find(img, 'lv_text', threshold=0.65):
@@ -46,6 +59,8 @@ PHASES = (
     (MANUAL, shows(Ui.MANUAL_SELECT_NOT_USE)),
     (RESULT, shows(Ui.RESULT_AGAIN_BTN)),
     (ROUND_DIALOG, shows(Ui.ACTION_DIALOG_CONTINUE, Ui.ACTION_DIALOG_CONTINUE_2, Ui.ACTION_DIALOG_RETREAT)),
+    # OCR 比模板慢，放在最后，只有前面都不成立时才读
+    (RESULT, result_buttons),
 )
 
 
