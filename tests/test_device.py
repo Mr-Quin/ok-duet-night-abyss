@@ -35,6 +35,15 @@ class FakeTask:
     def screenshot(self, name, frame=None):
         self.calls.append(('screenshot', name))
 
+    def click_relative_random(self, x1, y1, x2, y2):
+        self.calls.append(('click_relative_random', x1, y1, x2, y2))
+
+    def move_relative(self, x, y):
+        self.calls.append(('move_relative', x, y))
+
+    def sleep(self, seconds):
+        pass
+
     def box_of_screen(self, x0, y0, x1, y1, name=None):
         return (x0, y0, x1, y1)
 
@@ -75,6 +84,10 @@ class TestOkScriptDevice(unittest.TestCase):
         self.assertFalse(self.dev.find(img, 'gone', threshold=0.9))
         self.assertEqual(self.task.calls, [('find_one', 'here', (0.1, 0.2, 0.3, 0.4), 0),
                                            ('find_one', 'gone', None, 0.9)])
+
+    def test_a_click_is_the_tasks_human_like_click_then_the_mouse_moves_away(self):
+        self.dev.click(0.33, 0.69)
+        self.assertEqual(self.task.calls, [('click_relative_random', 0.33, 0.69, 0.33, 0.69), ('move_relative', 0.97, 0.5)])
 
     def test_log_and_snapshot(self):
         self.dev.log('hi')
