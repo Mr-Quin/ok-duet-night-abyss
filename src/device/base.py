@@ -69,21 +69,38 @@ class Screen:
 
 
 class Device:
-    """子类实现 frame / ocr / click / key / scroll，其余方法有通用实现。"""
+    """子类实现 frame / ocr / click / key / key_down / key_up / turn / scroll，其余方法有通用实现。
+
+    键名用 ok-script 的叫法：'esc'、'space'、'lshift'、单个字母。
+    """
 
     def frame(self):
         """当前游戏画面，BGR。"""
         raise NotImplementedError
 
-    def ocr(self, img):
-        """img 上的文字，[{'t', 'x', 'y'}]，坐标为占 img 的比例。"""
+    def ocr(self, img, threshold=None):
+        """img 上的文字，[{'t', 'x', 'y'}]，坐标为占 img 的比例。threshold 不给时用设备的默认值。"""
         raise NotImplementedError
 
     def click(self, x, y):
         raise NotImplementedError
 
-    def key(self, name):
-        """name 为 'esc'、'space' 或单个字母。"""
+    def key(self, name, hold=None):
+        """按一下；hold 是按住的秒数，不给时用框架的默认值。"""
+        raise NotImplementedError
+
+    def key_down(self, name):
+        raise NotImplementedError
+
+    def key_up(self, name):
+        raise NotImplementedError
+
+    def turn(self, dx, dy):
+        """按鼠标的相对移动转镜头，转多少还要看游戏里的灵敏度设置。"""
+        raise NotImplementedError
+
+    def find(self, img, label, region=None, threshold=None):
+        """img 上 region 里有没有模板 label。region 是比例坐标；不给时在模板截取的位置附近找。"""
         raise NotImplementedError
 
     def scroll(self, x, y, notches):
@@ -92,6 +109,12 @@ class Device:
 
     def park(self):
         """把鼠标移到不会悬停到按钮的地方；悬停的页签和行看起来和选中一样。"""
+
+    def log(self, msg):
+        pass
+
+    def snapshot(self, name, frame=None):
+        """留一张画面备查，比如走路跟丢了标记的时候。"""
 
     def sleep(self, seconds):
         time.sleep(seconds)

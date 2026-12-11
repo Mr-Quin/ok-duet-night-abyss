@@ -1,7 +1,10 @@
-"""一局里现在处在哪个阶段，只用模板和颜色判断，每一拍都能看。
+"""一局里现在处在哪个阶段，只用模板判断，每一拍都能看。
 
-认不出来的（加载、菜单、别的弹窗）都算 OTHER，交给导航去认。
+每个阶段是一帧画面上的一个条件，按顺序看，第一个成立的就是。认不出来的（加载、菜单、
+别的弹窗）都算 OTHER，交给导航去认。
 """
+from src.dna_ui.Defs import DISCRIMINATORS, REF_HEIGHT, REF_WIDTH, SCREEN_BOX, Ui
+
 IN_RUN = 'in_run'
 LETTER_REWARD = 'letter_reward'
 LETTER = 'letter'
@@ -13,27 +16,42 @@ ESC_MENU = 'esc_menu'
 OTHER = 'other'
 
 
-def observe(task):
-    # ESC 菜单开着时 in_team() 也为真，要先认菜单
-    if task.find_esc_menu():
-        return ESC_MENU
-    # 驱逐的开始界面上 in_team() 也会认成局内
-    if task.find_start_interface():
-        return START
-    if task.in_team():
-        return IN_RUN
-    if task.find_letter_reward_btn():
-        return LETTER_REWARD
-    if task.find_letter_interface():
-        return LETTER
+def region(label):
+    x0, y0, x1, y1 = DISCRIMINATORS[label][0]
+    return x0 / REF_WIDTH, y0 / REF_HEIGHT, x1 / REF_WIDTH, y1 / REF_HEIGHT
+
+
+def shows(*labels):
+    """画面上有 labels 里任一个界面判据。"""
+    return lambda dev, img: any(dev.find(img, label, region(label)) for label in labels)
+
+
+def in_team(dev, img):
+    # 盖着 HUD 的 ESC 菜单也算局内；HUD 左上角的等级没认出来时，再看右下角的终结技键
+    if dev.find(img, 'lv_text', threshold=0.65):
+        return True
+    w, h, x0, y0, x1, y1, _ = SCREEN_BOX.ULTIMATE_KEY_ICON
+    return dev.find(img, 'ultimate_key_icon', (x0 / w, y0 / h, x1 / w, y1 / h), threshold=0.9)
+
+
+PHASES = (
+    # ESC 菜单开着时 in_team 也成立，要先认菜单
+    (ESC_MENU, shows(Ui.ESC_MENU_SETTINGS)),
+    # 驱逐的开始界面上 in_team 也会认成局内
+    (START, shows(Ui.START_SCREEN_START, Ui.START_SCREEN_START_2)),
+    (IN_RUN, in_team),
+    (LETTER_REWARD, shows(Ui.LETTER_REWARD_CONFIRM)),
+    (LETTER, shows(Ui.LETTER_SELECT_NOT_USE)),
     # 手册弹窗的「确认选择」和结算的「再次进行」是同一个金色圆环，手册要排在结算前面
-    if task.find_manual_select_btn():
-        return MANUAL
-    if task.find_result_again_btn():
-        return RESULT
-    if task.find_action_dialog_continue() or task.find_action_dialog_retreat():
-        return ROUND_DIALOG
-    return OTHER
+    (MANUAL, shows(Ui.MANUAL_SELECT_NOT_USE)),
+    (RESULT, shows(Ui.RESULT_AGAIN_BTN)),
+    (ROUND_DIALOG, shows(Ui.ACTION_DIALOG_CONTINUE, Ui.ACTION_DIALOG_CONTINUE_2, Ui.ACTION_DIALOG_RETREAT)),
+)
+
+
+def observe(dev):
+    img = dev.frame()
+    return next((phase for phase, holds in PHASES if holds(dev, img)), OTHER)
 
 
 class Observer:
@@ -41,8 +59,8 @@ class Observer:
 
     SETTLE = 2
 
-    def __init__(self, task, look=observe):
-        self.task = task
+    def __init__(self, dev, look=observe):
+        self.dev = dev
         self.look = look
         self.state = None
         self.since = None
@@ -50,7 +68,7 @@ class Observer:
 
     def next(self, now):
         """现在的阶段；这一帧和认定的阶段不一样（画面在变）时返回 None，别按旧阶段做事。"""
-        seen = self.look(self.task)
+        seen = self.look(self.dev)
         if seen == self._seen:
             self._count += 1
         else:

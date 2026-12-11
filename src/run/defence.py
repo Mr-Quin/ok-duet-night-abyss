@@ -5,9 +5,10 @@
 import os
 import time
 
-from src.tasks.fullauto import routes
-from src.tasks.fullauto.marker_walk import MarkerWalk
-from src.tasks.fullauto.minimap import MapLibrary
+from src.device.okscript import OkScriptDevice
+from src.walk import routes
+from src.walk.marker_walk import MarkerWalk
+from src.walk.minimap import MapLibrary
 
 RESET_WAVE_WAIT = 25
 
@@ -81,19 +82,22 @@ class Defence:
         walker.run(seen, arrive=2)
         return self.wave_started()
 
+    def walker(self):
+        return MarkerWalk(OkScriptDevice(self.task), self.task.get_dodge_key(), self.clock)
+
     def identify_map(self):
         name, score = self.maps.identify(self.task.next_frame())
         self.task.log_info(f"地图 {name or '未知'}（{score:.2f}）")
         return name
 
     def walk_from_here(self):
-        walker = MarkerWalk(self.task, self.clock)
+        walker = self.walker()
         seen = walker.wait_for_marker(timeout=5)
         return seen is not None and self.reach(walker, seen)
 
     def walk(self):
         task = self.task
-        walker = MarkerWalk(task, self.clock)
+        walker = self.walker()
         seen = walker.wait_for_marker(timeout=10)
         if seen is None:
             task.log_info("没找到目标标记")
@@ -107,7 +111,7 @@ class Defence:
             return self.reach(walker, seen)
         if route is not None:
             task.log_info(f"按路线 {route.name} 走")
-            routes.play(task, route)
+            routes.play(walker.dev, route, walker.dodge)
             # 回放直接走进了防守范围时标记已经消失，距离也读不出来
             if self.wave_started(timeout=1, quiet=True):
                 self.routes.remember_map(route, map_name)

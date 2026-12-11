@@ -14,11 +14,11 @@ class OkScriptDevice(Device):
     def frame(self):
         return self.task.next_frame()
 
-    def ocr(self, img):
+    def ocr(self, img, threshold=None):
         h, w = img.shape[:2]
         # target_height 是绝对高度，按游戏窗口高度换算：整帧缩到 ocr_height，放大过的局部保持放大
         target = int(h * self.ocr_height / self.task.height)
-        boxes = self.task.ocr(frame=img, target_height=target, threshold=self.threshold)
+        boxes = self.task.ocr(frame=img, target_height=target, threshold=self.threshold if threshold is None else threshold)
         return [{'t': b.name.strip(), 'x': (b.x + b.width / 2) / w, 'y': (b.y + b.height / 2) / h}
                 for b in boxes if b.name and b.name.strip()]
 
@@ -30,8 +30,30 @@ class OkScriptDevice(Device):
     def park(self):
         self.task.move_relative(*PARK)
 
-    def key(self, name):
-        self.task.send_key(name)
+    def key(self, name, hold=None):
+        if hold is None:
+            self.task.send_key(name)
+        else:
+            self.task.send_key(name, down_time=hold)
+
+    def key_down(self, name):
+        self.task.send_key_down(name)
+
+    def key_up(self, name):
+        self.task.send_key_up(name)
+
+    def turn(self, dx, dy):
+        self.task.move_mouse_relative(dx, dy)
+
+    def find(self, img, label, region=None, threshold=None):
+        box = None if region is None else self.task.box_of_screen(*region, name=label)
+        return self.task.find_one(label, frame=img, box=box, threshold=threshold or 0) is not None
+
+    def log(self, msg):
+        self.task.log_info(msg)
+
+    def snapshot(self, name, frame=None):
+        self.task.screenshot(name, frame)
 
     def scroll(self, x, y, notches):
         step = 1 if notches > 0 else -1

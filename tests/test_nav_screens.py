@@ -11,11 +11,86 @@ from src.device.okscript import OkScriptDevice
 from src.run import exploration as X
 from src.run import observe as O
 from src.tasks.AutoDefence import AutoDefence
-from src.tasks.fullauto.marker_walk import MarkerWalk
+from src.walk.marker_walk import MarkerWalk
 
 NAV = 'tests/images/nav/'
 IMAGES = 'tests/images/'
 LETTER = 'tests/images/letter/'
+
+# 每张截图应当认成的阶段
+PHASES = {
+    'action_dialog_calamity.png': O.ROUND_DIALOG,
+    'action_dialog_defence.png': O.ROUND_DIALOG,
+    'action_dialog_explore.png': O.ROUND_DIALOG,
+    'action_dialog_letter.png': O.ROUND_DIALOG,
+    'esc_menu.png': O.ESC_MENU,
+    'hud_explore_round1.png': O.IN_RUN,
+    'letter/explore_prompt.png': O.OTHER,
+    'letter/explore_quick_solve.png': O.OTHER,
+    'letter/explore_solved.png': O.OTHER,
+    'letter/letter_popup.png': O.LETTER,
+    'letter/letter_start.png': O.OTHER,
+    'letter/letter_tab.png': O.OTHER,
+    'letter_reward.png': O.LETTER_REWARD,
+    'letter_select_after_result.png': O.LETTER,
+    'letter_select_from_ingame.png': O.LETTER,
+    'letter_select_from_start.png': O.LETTER,
+    'manual_select_after_comm.png': O.MANUAL,
+    'manual_select_after_result.png': O.MANUAL,
+    'manual_select_from_start.png': O.MANUAL,
+    'manual_select_next_round.png': O.MANUAL,
+    'nav/book_boss.png': O.OTHER,
+    'nav/commission_bounty.png': O.OTHER,
+    'nav/commission_letters.png': O.OTHER,
+    'nav/commission_tasks.png': O.OTHER,
+    'nav/dungeon_menu_nothing_earned.png': O.ESC_MENU,
+    'nav/dungeon_to_objective.png': O.IN_RUN,
+    'nav/event_splash.png': O.OTHER,
+    'nav/exit_confirm.png': O.OTHER,
+    'nav/main_menu.png': O.OTHER,
+    'nav/menu_map.png': O.OTHER,
+    'nav/nightbook_lv30_top.png': O.OTHER,
+    'nav/nightbook_lv60_panel_edge.png': O.OTHER,
+    'nav/nightbook_lv65_bottom.png': O.OTHER,
+    'nav/nightbook_lv65_top.png': O.OTHER,
+    'nav/page_maze.png': O.OTHER,
+    'nav/reward_popup.png': O.OTHER,
+    'nav/round_dialog_auto.png': O.ROUND_DIALOG,
+    'nav/round_dialog_auto_done.png': O.ROUND_DIALOG,
+    'nav/start_letter.png': O.START,
+    'nav/start_mission_lv60.png': O.START,
+    'nav/start_nightbook_lv30.png': O.START,
+    'nav/world.png': O.IN_RUN,
+    'reset_confirm.png': O.OTHER,
+    'result_commission.png': O.RESULT,
+    'result_defence.png': O.RESULT,
+    'result_expel.png': O.RESULT,
+    'result_explore.png': O.RESULT,
+    'result_letter.png': O.RESULT,
+    'settings_other.png': O.OTHER,
+    'start_screen_3.png': O.OTHER,
+    'start_screen_3_1.png': O.OTHER,
+    'start_screen_defence.png': O.START,
+    'start_screen_expel.png': O.START,
+    'start_screen_explore_attr.png': O.START,
+    'start_screen_hedge.png': O.START,
+    'start_screen_letter.png': O.START,
+    'start_screen_other_layout.png': O.START,
+    'start_screen_survey.png': O.START,
+    'syr_hud.png': O.IN_RUN,
+    'syr_hud_fighting.png': O.IN_RUN,
+    'syr_result.png': O.OTHER,
+    'syr_start.png': O.OTHER,
+    'theatre_esc_menu.png': O.ESC_MENU,
+    'theatre_fighting.png': O.IN_RUN,
+    'theatre_fighting_layer2.png': O.IN_RUN,
+    'theatre_restart_confirm.png': O.OTHER,
+    'theatre_result_fail.png': O.OTHER,
+    'theatre_result_win.png': O.OTHER,
+    'theatre_start.png': O.IN_RUN,
+    'ult_toggle_off.png': O.OTHER,
+    'ult_toggle_on.png': O.OTHER,
+}
 
 
 # 截图是游戏画面，不进公开仓库，只在本地有
@@ -129,17 +204,20 @@ class TestNavScreens(TaskTestCase):
 
     def test_marker_and_distance(self):
         self.set_image(NAV + 'dungeon_to_objective.png')
-        seen = MarkerWalk(self.task).find(self.task.frame)
+        seen = MarkerWalk(OkScriptDevice(self.task), 'lshift').find(self.task.frame)
         self.assertIsNotNone(seen)
         x, metres = seen
         self.assertLess(abs(x), 0.1)
         self.assertEqual(metres, 29)
 
-    def test_result_screen_is_not_the_between_round_popup(self):
-        self.set_image(IMAGES + 'result_defence.png')
-        self.assertEqual(O.observe(self.task), O.RESULT)
-        self.set_image(IMAGES + 'manual_select_next_round.png')
-        self.assertEqual(O.observe(self.task), O.MANUAL)
+    def test_phases(self):
+        for name, phase in PHASES.items():
+            path = IMAGES + name
+            if not os.path.exists(path):
+                continue
+            with self.subTest(name):
+                self.set_image(path)
+                self.assertEqual(O.observe(OkScriptDevice(self.task)), phase)
 
 
     # ---- 技能 ----
