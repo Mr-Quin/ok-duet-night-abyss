@@ -57,9 +57,9 @@ LEVEL_VISIBLE = (0.2, 0.86)
 # 等级列表的面板到这里为止，下面是亮的背景，最底下那个等级的圈不能把背景算进去
 LEVEL_PANEL_BOTTOM = 0.87
 
-# 开始界面的自动轮次面板：开关和标签在同一行，计数在下一行，按钮再下一行
+# 开始界面的自动轮次面板：标签、计数和开关在同一行，开着时按钮在下一行
 AUTO_SWITCH_X = 0.9375
-AUTO_ROW_DY = 0.039
+AUTO_BUTTONS_DY = 0.062
 AUTO_MIN_X, AUTO_MINUS_X, AUTO_PLUS_X, AUTO_MAX_X = 0.612, 0.648, 0.919, 0.955
 # 滑块手柄在轮次 1 时的中心，以及每一轮移动的距离（99 时在 0.894）
 AUTO_SLIDER_X, AUTO_SLIDER_STEP = 0.674, 0.00225
@@ -163,18 +163,25 @@ def start_info(scr):
 
 
 def auto_round_info(scr):
-    """自动轮次面板：标签那一行有开关，打开后下面多出「轮次 N/99」和调节按钮。
+    """自动轮次面板：标签那一行右边是「轮次 N/99」和开关，打开后下面多出一行调节按钮。
 
     面板打开时会整体上移，所以开关和按钮的位置按文字现找，不用固定坐标。
     """
     label = scr.first(T.AUTO_LABEL, (0.55, 0.4, 0.75, 0.8))
     count = scr.match(T.AUTO_ROUNDS)
-    # 标签有时读不出来；读到了轮次数就说明开着，标签就在轮次那一行上面
-    label_y = label['y'] if label else (count[0]['y'] - AUTO_ROW_DY if count else None)
-    return {'auto_on': bool(count) if label_y is not None else None,
+    label_y = label['y'] if label else (count[0]['y'] if count else None)
+    on = None if label_y is None else switch_on(scr, label_y)
+    return {'auto_on': on,
             'auto_rounds': int(count[1].group(1)) if count else None,
             'auto_switch': (AUTO_SWITCH_X, label_y) if label_y is not None else None,
-            'auto_buttons_y': count[0]['y'] + AUTO_ROW_DY if count else None}
+            'auto_buttons_y': label_y + AUTO_BUTTONS_DY if on else None}
+
+
+def switch_on(scr, y):
+    # 开着时开关左半边是纯白的底，关着时那里是灰色的滑块；「轮次 N/99」开关都显示，不能拿来判断
+    H, W = scr.gray.shape
+    patch = scr.gray[int((y - 0.008) * H):int((y + 0.008) * H), int(0.91 * W):int(0.935 * W)]
+    return bool(patch.size) and patch.mean() > 225
 
 
 def match_atlas(scr, atlas, prefix):
