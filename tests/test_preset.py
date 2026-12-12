@@ -1,0 +1,200 @@
+# 预设：块报出结果，按数据里写的去处走到下一个块；自动夜航手册的进关卡、等轮换、没密函、领奖
+import unittest
+
+from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered
+from src.nav import text_zh as T
+from src.preset import nightbook as B
+from src.preset.graph import Preset, PresetError, PresetFailed
+from src.run.loop import GaveUpTooOften, UnsupportedMission
+
+
+def kinds(**outcomes):
+    """每个块按顺序报出给定的结果，记下跑过哪些块和拿到的参数。"""
+    seen = []
+
+    def make(name, results):
+        results = list(results)
+
+        def block(run, **args):
+            seen.append((name, args))
+            return results.pop(0) if len(results) > 1 else results[0]
+        return block
+    return {name: make(name, results) for name, results in outcomes.items()}, seen
+
+
+class TestGraph(unittest.TestCase):
+
+    def test_follows_outcomes_until_an_end(self):
+        k, seen = kinds(a=['再来', '好了'], b=['回去'])
+        raw = {'start': 'A', 'blocks': {'A': {'do': 'a', 'on': {'再来': 'B', '好了': '完成'}},
+                                        'B': {'do': 'b', 'on': {'回去': 'A'}}}}
+        self.assertEqual(Preset(raw, k).run(object(), {}), '完成')
+        self.assertEqual([n for n, _ in seen], ['a', 'b', 'a'])
+
+    def test_arguments_can_come_from_settings(self):
+        k, seen = kinds(a=['好了'])
+        raw = {'start': 'A', 'blocks': {'A': {'do': 'a', 'with': {'次数': '$刷几次', '固定': 3},
+                                              'on': {'好了': '跳过'}}}}
+        self.assertEqual(Preset(raw, k).run(object(), {'刷几次': 5}), '跳过')
+        self.assertEqual(seen, [('a', {'次数': 5, '固定': 3})])
+
+    def test_failing_carries_the_reason_the_block_left(self):
+        class Run:
+            why = '密函用完了'
+        k, _ = kinds(a=['不行'])
+        raw = {'start': 'A', 'blocks': {'A': {'do': 'a', 'on': {'不行': '失败'}}}}
+        with self.assertRaisesRegex(PresetFailed, '密函用完了'):
+            Preset(raw, k).run(Run(), {})
+
+    def test_an_outcome_with_nowhere_to_go_is_an_error(self):
+        k, _ = kinds(a=['怪事'])
+        with self.assertRaisesRegex(PresetError, '怪事'):
+            Preset({'start': 'A', 'blocks': {'A': {'do': 'a', 'on': {}}}}, k).run(object(), {})
+
+    def test_blocks_that_never_end_are_stopped(self):
+        k, _ = kinds(a=['再来'])
+        with self.assertRaises(PresetError):
+            Preset({'start': 'A', 'blocks': {'A': {'do': 'a', 'on': {'再来': 'A'}}}}, k).run(object(), {})
+
+    def test_mistakes_in_the_data_are_caught_on_load(self):
+        k, _ = kinds(a=['好了'])
+        for raw in ({'start': 'X', 'blocks': {'A': {'do': 'a'}}},
+                    {'start': 'A', 'blocks': {'A': {'do': 'nope'}}},
+                    {'start': 'A', 'blocks': {'A': {'do': 'a', 'on': {'好了': 'B'}}}},
+                    {'start': '完成', 'blocks': {'完成': {'do': 'a'}}}):
+            with self.subTest(raw=raw), self.assertRaises(PresetError):
+                Preset(raw, k)
+
+
+class Loop:
+    def __init__(self, result):
+        self.result = result
+
+    def run(self):
+        if isinstance(self.result, Exception):
+            raise self.result
+
+
+class Nav:
+    def __init__(self):
+        self.went = []
+
+    def go(self, target):
+        self.went.append(type(target).__name__)
+
+
+class Book:
+    """跑自动夜航手册预设；results 是每次进关卡刷完的结果，None 是正常打完。"""
+    HOUR = B.LETTER_ROTATION
+
+    def __init__(self, target, *results, settings=None):
+        self.results = list(results)
+        self.settings = dict({'打完领奖': True}, **(settings or {}))
+        self.now = self.HOUR * 100 + 600
+        self.loops, self.claims, self.facts, self.sleeps, self.checkpoints = [], 0, {}, [], []
+        self.nav = Nav()
+        self.run = B.Run(B.Job(target), self.nav, self.loop, self.claim, self.facts.update,
+                         lambda slug, text: self.checkpoints.append(text), clock=lambda: self.now, sleep=self.sleep)
+
+    def loop(self, job, between_runs):
+        self.loops.append(between_runs)
+        return Loop(self.results.pop(0))
+
+    def claim(self):
+        self.claims += 1
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def play(self):
+        return B.preset().run(self.run, self.settings)
+
+
+ENDLESS = Letter(T.ENDLESS)
+
+
+def not_offered(offered=None):
+    return NotOffered(None, T.ENDLESS, {'角色': ['驱逐']} if offered is None else offered)
+
+
+class TestNightbook(unittest.TestCase):
+
+    def test_plays_then_claims(self):
+        book = Book(Nightbook(60, 0), None)
+        self.assertEqual(book.play(), '完成')
+        self.assertEqual((book.loops, book.claims), ([book.claim], 1))
+
+    def test_no_claiming_when_turned_off(self):
+        book = Book(Nightbook(60, 0), None, settings={'打完领奖': False})
+        book.play()
+        self.assertEqual((book.loops, book.claims), ([None], 0))
+
+    def test_a_letter_run_tells_the_routine_letters_were_there(self):
+        book = Book(ENDLESS, None)
+        book.play()
+        self.assertEqual(book.facts, {'有无尽委托': '是', '密函还有': '是'})
+
+    def test_does_not_wait_for_a_rotation_by_default(self):
+        book = Book(ENDLESS, not_offered())
+        with self.assertRaisesRegex(PresetFailed, '每小时轮换'):
+            book.play()
+        self.assertEqual(book.sleeps, [])
+        self.assertEqual(book.facts, {'有无尽委托': '否', '密函还有': '是'})
+
+    def test_waits_for_the_next_rotation_and_tries_again(self):
+        book = Book(ENDLESS, not_offered(), None, settings={'等委托最多几小时': 2})
+        self.assertEqual(book.play(), '完成')
+        self.assertEqual(len(book.loops), 2)
+        self.assertEqual(book.sleeps, [B.LETTER_ROTATION - 600 + B.ROTATION_GRACE])
+        self.assertEqual(book.nav.went, ['World'])
+
+    def test_stops_waiting_at_the_limit(self):
+        book = Book(ENDLESS, not_offered(), not_offered(), None, settings={'等委托最多几小时': 1})
+        with self.assertRaises(PresetFailed):
+            book.play()
+        self.assertEqual(len(book.loops), 2)
+
+    def test_does_not_wait_when_no_column_has_letters(self):
+        book = Book(ENDLESS, not_offered({}), settings={'等委托最多几小时': 2})
+        with self.assertRaises(PresetFailed):
+            book.play()
+        self.assertEqual(book.sleeps, [])
+        self.assertEqual(book.facts, {'有无尽委托': '否', '密函还有': '否'})
+
+    def test_skips_instead_of_failing_when_asked(self):
+        book = Book(ENDLESS, NoLetters(None), settings={'没有密函就跳过': True})
+        self.assertEqual(book.play(), '跳过')
+        self.assertEqual(book.facts, {'密函还有': '否', '上一步结果': '跳过'})
+        self.assertEqual(book.checkpoints, ['委托密函 各栏的密函都用完了，跳过'])
+        self.assertEqual(book.claims, 0)
+
+    def test_running_out_of_letters_fails_with_the_reason(self):
+        with self.assertRaisesRegex(PresetFailed, '^委托密函 角色 栏的密函用完了$'):
+            Book(Letter(T.ENDLESS, column='角色'), NoLetters('角色')).play()
+
+    def test_other_stops_fail_with_a_reason_naming_the_target(self):
+        cases = ((NoSuchEntry(60, 4, ['甲', '乙']), Nightbook(60, 4), '夜航手册 Lv.60 现在只有 2 行，选的是第 5 行'),
+                 (UnsupportedMission('勘察/无尽'), Nightbook(30, 0), '夜航手册 Lv.30 第 1 行是「勘察/无尽」'),
+                 (GaveUpTooOften('连续放弃了 3 局，先停下'), Mission(B.MODE, lv=60), '委托 扼守/无尽 Lv.60连续放弃了 3 局'),
+                 (NavError('没找到委托'), Nightbook(30, 0), '自动导航失败：没找到委托'))
+        for error, target, why in cases:
+            with self.subTest(why=why), self.assertRaisesRegex(PresetFailed, why):
+                Book(target, error).play()
+
+
+class TestJobFromSettings(unittest.TestCase):
+
+    def test_each_source(self):
+        self.assertEqual(B.job_from({'来源': '夜航手册', '等级': 'Lv.30', '第几个': 2}).target, Nightbook(30, 1))
+        self.assertEqual(B.job_from({'来源': '委托 扼守', '等级': 'Lv.60'}).target, Mission(B.MODE, lv=60))
+        self.assertEqual(B.job_from({'来源': '委托密函', '密函': '任意', '密函委托': '探险'}).target,
+                         Letter('探险/无尽', column=None))
+
+    def test_rounds_and_runs(self):
+        job = B.job_from({'每局轮次': 0, '刷几次': 4})
+        self.assertEqual((job.rounds, job.runs), (1, 4))
+
+
+if __name__ == '__main__':
+    unittest.main()
