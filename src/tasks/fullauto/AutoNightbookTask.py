@@ -106,7 +106,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             raise Exception(f"夜航手册 Lv.{e.level} 现在只有 {len(e.names)} 行，选的是第 {job.target.row + 1} 行")
         except (NoLetters, NotOffered) as e:
             if isinstance(e, NoLetters):
-                why = f"委托密函 {e.column} 栏的密函用完了"
+                why = f"委托密函 {e}"
                 seen = {LETTERS_LEFT: '否'}
             else:
                 why = f"委托密函 {e.column or ANY_COLUMN} 栏现在没有{self.letter_name(e.mode)}（有 {e.offered}），密函每小时轮换，过会儿再试"
