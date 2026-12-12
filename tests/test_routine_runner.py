@@ -162,6 +162,9 @@ class FakeRoutineTask(FakeRoutine):
     def steps(self):
         return self._steps
 
+    def presets(self):
+        return {}
+
     close_if_exit = R.RoutineTask.close_if_exit
 
 
@@ -255,7 +258,7 @@ class TestStoppingAStep(unittest.TestCase):
         with mock.patch.object(module, 'RunLoop') as loop, mock.patch.object(module.DNAOneTimeTask, 'run'):
             loop.return_value.run.side_effect = TaskDisabledException()
             with self.assertRaises(TaskDisabledException):
-                AutoNightbookTask.run(task)
+                AutoNightbookTask.run_preset(task, '自动夜航手册')
 
 
 class TestNoLetters(unittest.TestCase):
@@ -267,7 +270,7 @@ class TestNoLetters(unittest.TestCase):
         module = sys.modules[AutoNightbookTask.__module__]
         with mock.patch.object(module, 'RunLoop') as loop, mock.patch.object(module.DNAOneTimeTask, 'run'):
             loop.return_value.run.side_effect = error
-            AutoNightbookTask.run(task)
+            AutoNightbookTask.run_preset(task, '自动夜航手册')
         return task
 
     def test_no_letters_fails_the_step(self):

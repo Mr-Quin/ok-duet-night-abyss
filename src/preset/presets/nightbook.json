@@ -1,5 +1,6 @@
 {
   "name": "自动夜航手册",
+  "host": "AutoNightbookTask",
   "start": "跑局",
   "blocks": {
     "跑局": {

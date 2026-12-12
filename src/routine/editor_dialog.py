@@ -8,22 +8,24 @@ from qfluentwidgets import (BodyLabel, ComboBox, FluentIcon, LineEdit, ListWidge
 
 from ok.ui.qt.tasks.ConfigItemFactory import config_widget
 from src.routine.steps import (ACTIONS, ALLOWED, BREAK, ENDLESS, FACTS, LETTER_FACTS, LETTERS_LEFT, Check, If, Loop,
-                               Step, StepError, Wait, describe, dump_steps, parse_steps, spec_of)
+                               PresetStep, Step, StepError, Wait, describe, dump_steps, parse_steps, spec_of)
 
 # 这些控件不是存一个值的，放进一步的设置里没有意义
 SKIPPED_TYPES = ('button', 'global')
 BLOCKS = (('检查委托密函', 'check'), ('等待', 'wait'), ('循环', 'loop'), ('如果', 'if'))
 INDENT = '    '
+PRESET = 'preset:'
 
 
 class StepSettings(dict):
-    """一步的设置：任务存下来的设置叠上这一步的临时设置。控件改的是这份，不会写进任务的配置文件。
+    """一步的设置：任务存下来的设置，叠上预设定死的设置，再叠上这一步的临时设置。控件改的是这份，不会写进任务的配置文件。
 
     动过的项都算这一步的临时设置，哪怕和任务现在的设置一样：任务的设置以后会变，这一步不该跟着变。
     """
 
-    def __init__(self, task, overrides):
+    def __init__(self, task, overrides, pinned=None):
         super().__init__(task.config)
+        self.update(pinned or {})
         self.update(overrides)
         self.defaults = task.default_config
         self.touched = set(overrides)
@@ -45,8 +47,33 @@ class TaskNode:
     def __init__(self, task, settings):
         self.task, self.settings = task, settings
 
+    @property
+    def title(self):
+        return self.task.name
+
+    def reset(self):
+        self.settings = StepSettings(self.task, {})
+
     def step(self):
         return Step(self.task.__class__.__name__, self.settings.overrides())
+
+
+class PresetNode(TaskNode):
+    """预设这一步改的是跑它的任务的设置。"""
+
+    def __init__(self, preset, task, overrides):
+        self.preset = preset
+        super().__init__(task, StepSettings(task, overrides, preset.settings))
+
+    @property
+    def title(self):
+        return f'预设：{self.preset.name}'
+
+    def reset(self):
+        self.settings = StepSettings(self.task, {}, self.preset.settings)
+
+    def step(self):
+        return PresetStep(self.preset.name, self.settings.overrides())
 
 
 class BlockNode:
@@ -85,7 +112,10 @@ def new_fields(kind):
     return {}
 
 
-def node_of(step, tasks):
+def node_of(step, tasks, presets=None, hosts=None):
+    if isinstance(step, PresetStep):
+        preset = presets[step.preset]
+        return PresetNode(preset, hosts[preset.host], step.overrides)
     if isinstance(step, Step):
         return TaskNode(tasks[step.task], StepSettings(tasks[step.task], step.overrides))
     if isinstance(step, Check):
@@ -100,7 +130,7 @@ def node_of(step, tasks):
         return BlockNode('wait', fields)
     if isinstance(step, Loop):
         fields = {'times': step.times, 'hours': step.hours, 'until_time': step.until_time, 'until': rows(step.until)}
-        return BlockNode('loop', fields, [node_of(s, tasks) for s in step.steps])
+        return BlockNode('loop', fields, [node_of(s, tasks, presets, hosts) for s in step.steps])
     return BlockNode('if', {'when': rows(step.when), 'then': step.then})
 
 
@@ -270,7 +300,9 @@ class RoutineEditor(MessageBoxBase):
     def __init__(self, routine, parent):
         super().__init__(parent)
         self.routine = routine
-        self.tasks = {type(t).__name__: t for t in routine.executor.onetime_tasks if type(t).__name__ in ALLOWED or getattr(t, 'in_routine', False)}
+        self.hosts = {type(t).__name__: t for t in routine.executor.onetime_tasks}
+        self.tasks = {name: t for name, t in self.hosts.items() if name in ALLOWED or getattr(t, 'in_routine', False)}
+        self.presets = {name: p for name, p in routine.presets().items() if p.host in self.hosts}
         self.nodes = []
         self.flat = []
         self.form = None
@@ -278,7 +310,7 @@ class RoutineEditor(MessageBoxBase):
         self.error.setWordWrap(True)
         try:
             steps, _ = routine.steps()
-            self.nodes = [node_of(s, self.tasks) for s in steps]
+            self.nodes = [node_of(s, self.tasks, self.presets, self.hosts) for s in steps]
         except Exception as e:
             self.error.setText(f'存下来的步骤读不出来，从空的开始：{e}')
 
@@ -287,6 +319,8 @@ class RoutineEditor(MessageBoxBase):
         self.task_box = ComboBox(self)
         for name, task in self.tasks.items():
             self.task_box.addItem(task.name, userData=name)
+        for name in self.presets:
+            self.task_box.addItem(f'预设：{name}', userData=PRESET + name)
         for title, kind in BLOCKS:
             self.task_box.addItem(title, userData=kind)
         add = PushButton(FluentIcon.ADD, '添加', self)
@@ -354,7 +388,7 @@ class RoutineEditor(MessageBoxBase):
         node, _, _, depth, label = self.flat[row]
         if node.kind == 'task':
             extra = '，'.join(f'{k}={v}' for k, v in node.settings.overrides().items())
-            text = node.task.name + (f'（{extra}）' if extra else '')
+            text = node.title + (f'（{extra}）' if extra else '')
         else:
             text = describe(node.step())
         return f'{INDENT * depth}{label}. {text}'
@@ -415,7 +449,13 @@ class RoutineEditor(MessageBoxBase):
         kind = self.task_box.currentData()
         if not kind:
             return
-        node = TaskNode(self.tasks[kind], StepSettings(self.tasks[kind], {})) if kind in self.tasks else BlockNode(kind)
+        if kind.startswith(PRESET):
+            preset = self.presets[kind[len(PRESET):]]
+            node = PresetNode(preset, self.hosts[preset.host], {})
+        elif kind in self.tasks:
+            node = TaskNode(self.tasks[kind], StepSettings(self.tasks[kind], {}))
+        else:
+            node = BlockNode(kind)
         at = self.selected()
         if at is None:
             self.nodes.append(node)
@@ -463,7 +503,7 @@ class RoutineEditor(MessageBoxBase):
             return
         node = at[0]
         if node.kind == 'task':
-            node.settings = StepSettings(node.task, {})
+            node.reset()
         elif node.kind != 'loop':
             node.fields = new_fields(node.kind)
         self.refresh(node)
@@ -482,7 +522,7 @@ class RoutineEditor(MessageBoxBase):
         if not self.nodes:
             raise StepError('流程里至少要有一步')
         raw = dump_steps(to_steps(self.nodes))
-        parse_steps(raw, {name: spec_of(task) for name, task in self.tasks.items()})
+        parse_steps(raw, {name: spec_of(task) for name, task in self.hosts.items()}, self.presets)
         return json.dumps(raw, ensure_ascii=False, indent=1)
 
     def validate(self):

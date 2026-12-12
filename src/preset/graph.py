@@ -1,9 +1,10 @@
 """预设：一件事拆成几个块，每个块跑完报一个结果，结果决定下一个块。
 
 预设是数据：
-    {"name": ..., "start": 第一个块,
+    {"name": ..., "host": 跑它的任务类名, "start": 第一个块, "settings": {设置名: 值},
      "blocks": {块名: {"do": 块的种类, "with": {参数: 值}, "on": {结果: 下一个块}}}}
-参数的值写成 "$设置名" 时从任务设置里取。下一个块写 完成、跳过 或 失败 时整件事就此结束；
+settings 是这个预设定死的设置，盖在任务自己的设置上。写了 "base": 另一个文件 时，没写的都用那个文件的，
+settings 叠在它的上面。参数的值写成 "$设置名" 时从设置里取。下一个块写 完成、跳过 或 失败 时整件事就此结束；
 失败的原因由报出结果的块记在 run.why 里。
 """
 import json
@@ -27,6 +28,8 @@ class Preset:
     def __init__(self, raw, kinds):
         """kinds：块的种类名 -> 函数 (run, **参数) -> 结果。"""
         self.name = raw.get('name', '')
+        self.host = raw.get('host', '')
+        self.settings = dict(raw.get('settings') or {})
         self.start = raw.get('start')
         self.blocks = raw.get('blocks') or {}
         self.kinds = kinds
@@ -68,6 +71,19 @@ class Preset:
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'presets')
 
 
-def load(file, kinds):
+def _open(file):
     with open(os.path.join(HERE, file), encoding='utf-8') as f:
-        return Preset(json.load(f), kinds)
+        return json.load(f)
+
+
+def read(file, opener=_open):
+    raw = dict(opener(file))
+    base = raw.pop('base', None)
+    if base is None:
+        return raw
+    under = read(base, opener)
+    return {**under, **raw, 'settings': {**under.get('settings', {}), **raw.get('settings', {})}}
+
+
+def load(file, kinds):
+    return Preset(read(file), kinds)
