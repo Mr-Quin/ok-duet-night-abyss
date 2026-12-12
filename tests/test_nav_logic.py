@@ -121,7 +121,7 @@ class SliderBackend(FakeBackend):
 
     def click(self, x, y):
         super().click(x, y)
-        if x == S.AUTO_SWITCH_X:
+        if x == round(S.AUTO_SWITCH_X, 3):
             self.on = not self.on
         elif x in (S.AUTO_MIN_X, S.AUTO_MAX_X):
             self.rounds = 1 if x == S.AUTO_MIN_X else 99
@@ -158,7 +158,7 @@ class TestAutoRounds(unittest.TestCase):
         Nav(backend).set_auto_rounds(3)
         self.assertTrue(backend.on)
         self.assertEqual(backend.rounds, 3)
-        self.assertEqual(backend.actions[0], ('click', S.AUTO_SWITCH_X, SliderBackend.LABEL_Y))
+        self.assertEqual(backend.actions[0], ('click', round(S.AUTO_SWITCH_X, 3), SliderBackend.LABEL_Y))
 
     def test_rounds_off_turns_the_switch_off(self):
         backend = SliderBackend(5)
