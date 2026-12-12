@@ -93,7 +93,8 @@ class TestRunSteps(unittest.TestCase):
 
             with self.assertRaises(exc):
                 run_steps(self.routine, [Step('Book'), Step('Daily')],
-                          {'Book': FakeChild('自动夜航手册', raise_exc), 'Daily': daily}, keep_going=True)
+                          {'Book': FakeChild('自动夜航手册', raise_exc), 'Daily': daily}, keep_going=True,
+                          stops=(TaskDisabledException, FinishedException))
             self.assertEqual(daily.seen, [])
 
     def test_failure_stops_by_default(self):

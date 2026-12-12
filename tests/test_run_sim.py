@@ -1,6 +1,8 @@
 # 用模拟的游戏跑真的 RunLoop：一局几轮、自动轮次、撤离、结算，以及实跑里遇到过的毛病
 import unittest
 
+from src.nav import Mission
+from src.preset import nightbook as B
 from src.run import loop as L
 from src.run import observe as O
 from tests.sim_game import Fighter, SimGame
@@ -50,3 +52,22 @@ class TestRunSim(unittest.TestCase):
         game, loop = play(L.Job('target', rounds=1, runs=1), result_unreadable=True)
         self.assertEqual(loop.runs_done, 1)
         self.assertEqual(game.calls.count('start'), 1)
+
+    def test_the_nightbook_preset_plays_the_runs_then_claims(self):
+        game, claims = SimGame(), []
+
+        def loop(job, between_runs):
+            return L.RunLoop(game, game, job, observer=O.Observer(game, game.look), clock=lambda: game.now,
+                             behaviours=(Fighter,), between_runs=between_runs, mission=game, skills=game, keys={})
+        job = B.job_from({'来源': '委托 扼守', '等级': 'Lv.60', '每局轮次': 1, '刷几次': 2})
+        run = B.Run(job, game, loop, lambda: claims.append(game.now), lambda facts: None, lambda slug, text: None,
+                    clock=lambda: game.now, sleep=game.sleep)
+        self.assertEqual(B.preset().run(run, {'打完领奖': True}), '完成')
+        self.assertEqual(job.target, Mission(B.MODE, lv=60))
+        self.assertEqual([s for s in game.evidence.slugs if s.endswith('-done')], ['run1-done', 'run2-done'])
+        self.assertEqual(game.phase, 'world')
+        self.assertEqual(len(claims), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()
