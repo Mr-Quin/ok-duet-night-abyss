@@ -12,13 +12,14 @@ class FakeTask:
     def __init__(self):
         self.now = 0.0
         self.calls = []
+        self.logs = []
         self.is_lost = False
 
     def sleep(self, seconds):
         self.now += seconds
 
     def log_info(self, msg):
-        pass
+        self.logs.append(msg)
 
     def info_set(self, key, value):
         pass
@@ -222,6 +223,13 @@ class TestRunLoop(unittest.TestCase):
         self.assertEqual((loop.runs_done, loop.rounds_seen), (1, 2))
         self.assertEqual(each.log.count('begin'), 1)
         self.assertNotIn('start', task.calls)
+
+    def test_a_one_round_run_that_settles_on_the_result_counts_its_round(self):
+        each = behaviour('驱离', each=True)
+        task, _, loop, _, _ = run([O.IN_RUN, O.RESULT], L.Job('target', rounds=1, runs=1), mode='驱离',
+                                  behaviours=(each,))
+        self.assertEqual((loop.runs_done, loop.rounds_seen), (1, 1))
+        self.assertIn('第 1 局结算，已完成 1/1 次，打完 1 轮', task.logs)
 
     def test_the_popup_before_the_next_auto_round_is_left_for_the_game_to_start(self):
         each = behaviour('驱离', each=True)
