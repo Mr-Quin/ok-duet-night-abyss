@@ -92,6 +92,10 @@ class Device:
     def key_down(self, name):
         raise NotImplementedError
 
+    def attack(self, hold=None):
+        """局内按鼠标左键攻击，不管鼠标在哪；hold 是按住的秒数，不给时点一下。"""
+        raise NotImplementedError
+
     def key_up(self, name):
         raise NotImplementedError
 

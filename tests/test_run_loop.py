@@ -90,7 +90,7 @@ def behaviour(kind_name, begins=None, ticks=None, each=False):
         results = list(begins or [])
         tick_results = list(ticks or [])
 
-        def __init__(self, task, mission):
+        def __init__(self, task, mission, skills):
             pass
 
         def begin(self):
@@ -115,7 +115,7 @@ def run(script, job, mode='扼守/无尽', begins=None, hold=1, nav=None, behavi
     look = lambda t: frames.pop(0) if len(frames) > 1 else frames[0]
     defence, expulsion = behaviour('扼守', begins, ticks), behaviour('驱离', begins)
     loop = L.RunLoop(task, nav, job, observer=O.Observer(task, look), clock=lambda: task.now,
-                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task)
+                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task, skills=task)
     loop.run()
     return task, nav, loop, defence, expulsion
 
@@ -278,7 +278,7 @@ class TestRunLoop(unittest.TestCase):
         for mode in ('驱离', '驱逐', '避险'):
             task, nav = FakeTask(), FakeNav(mode)
             loop = L.RunLoop(task, nav, L.Job('target', rounds=99, runs=1),
-                             observer=O.Observer(task, lambda t: O.START), mission=task)
+                             observer=O.Observer(task, lambda t: O.START), mission=task, skills=task)
             loop.enter()
             self.assertEqual(nav.calls[-1], ('auto', 98), mode)
 
@@ -300,7 +300,7 @@ class TestRunLoop(unittest.TestCase):
             names = ('探险',)
         task, nav = FakeTask(), FakeNav('探险')
         loop = L.RunLoop(task, nav, L.Job('target', runs=1), observer=O.Observer(task, lambda t: O.START),
-                         behaviours=(Child, parent), mission=task)
+                         behaviours=(Child, parent), mission=task, skills=task)
         loop.enter()
         nav.mode = '驱离'
         loop.enter()

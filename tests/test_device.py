@@ -42,7 +42,16 @@ class FakeTask:
         self.calls.append(('move_relative', x, y))
 
     def sleep(self, seconds):
-        pass
+        self.slept = seconds
+
+    def click(self):
+        self.calls.append(('click',))
+
+    def mouse_down(self):
+        self.calls.append(('mouse_down',))
+
+    def mouse_up(self):
+        self.calls.append(('mouse_up',))
 
     def box_of_screen(self, x0, y0, x1, y1, name=None):
         return (x0, y0, x1, y1)
@@ -88,6 +97,20 @@ class TestOkScriptDevice(unittest.TestCase):
     def test_a_click_is_the_tasks_human_like_click_then_the_mouse_moves_away(self):
         self.dev.click(0.33, 0.69)
         self.assertEqual(self.task.calls, [('click_relative_random', 0.33, 0.69, 0.33, 0.69), ('move_relative', 0.97, 0.5)])
+
+    def test_an_attack_is_a_plain_click_or_a_held_left_button(self):
+        self.dev.attack()
+        self.dev.attack(hold=1.5)
+        self.assertEqual(self.task.calls, [('click',), ('mouse_down',), ('mouse_up',)])
+        self.assertEqual(self.task.slept, 1.5)
+
+    def test_a_held_attack_lets_go_when_stopped(self):
+        def stop(seconds):
+            raise KeyboardInterrupt
+        self.task.sleep = stop
+        with self.assertRaises(KeyboardInterrupt):
+            self.dev.attack(hold=1)
+        self.assertEqual(self.task.calls[-1], ('mouse_up',))
 
     def test_log_and_snapshot(self):
         self.dev.log('hi')

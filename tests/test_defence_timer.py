@@ -12,6 +12,11 @@ class FakeWaves:
         return self.current
 
 
+class FakeSkills:
+    def ready(self, in_combat, detect_combat):
+        return False
+
+
 class FakeMission:
     def __init__(self):
         self.gave_up = False
@@ -28,8 +33,6 @@ class FakeTask:
     def combat_detection_enabled(self):
         return True
 
-    def skills_ready(self, in_combat):
-        return False
 
     def log_info(self, message):
         self.logs.append(message)
@@ -39,7 +42,7 @@ def defence(task, clock):
     # 不走 __init__：它会读地图和路线文件，这里只测计时
     d = Defence.__new__(Defence)
     d.task, d.clock = task, clock
-    d.mission, d.waves = FakeMission(), FakeWaves()
+    d.mission, d.waves, d.skills = FakeMission(), FakeWaves(), FakeSkills()
     d.wave, d.wave_since = d.waves.current, clock()
     return d
 

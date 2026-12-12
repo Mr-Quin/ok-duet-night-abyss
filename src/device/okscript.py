@@ -37,6 +37,17 @@ class OkScriptDevice(Device):
         else:
             self.task.send_key(name, down_time=hold)
 
+    def attack(self, hold=None):
+        if hold is None:
+            self.task.click()
+            return
+        self.task.mouse_down()
+        try:
+            self.task.sleep(max(0.0, float(hold)))
+        finally:
+            # 中途抛异常（任务被停止）也要松开，不然左键一直按着
+            self.task.mouse_up()
+
     def key_down(self, name):
         self.task.send_key_down(name)
 
