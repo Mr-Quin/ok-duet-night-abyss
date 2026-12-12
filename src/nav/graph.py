@@ -32,11 +32,11 @@ class NoSuchEntry(NavError):
 
 
 class NoLetters(NavError):
-    """委托密函这一栏的密函用完了。"""
+    """委托密函这一栏的密函用完了；column 为 None 时是每一栏都用完了。"""
 
     def __init__(self, column):
         self.column = column
-        super().__init__('%s 栏的密函用完了' % column)
+        super().__init__('%s 栏的密函用完了' % column if column else '各栏的密函都用完了')
 
 
 class NotOffered(NavError):
