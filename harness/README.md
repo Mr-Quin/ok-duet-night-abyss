@@ -9,21 +9,21 @@ the fork because they need recordings of one account's game or a PC running the 
 python -m unittest harness/test_world.py
 ```
 
-Needs only `numpy` and `opencv-python`; no OCR model and no ok-script. The fork CI runs it on
-every push to `nav-harness`.
+Needs only `numpy` and `opencv-python`; no OCR model and no ok-script.
+
+The fixtures and the recorded world are game screens and the text read from them, so they stay
+on the game PC and are never committed. Without them these tests skip.
 
 - `TestPrivacy` checks the saved images and OCR text for personal details (see below).
 - `TestFixtures` classifies 30 masked screenshots in `fixtures/` with their stored OCR
   results and checks the screen kind and what was read from it (tab, level, auto rounds...).
-- `TestRecordedWorld` uses a recorded journey in `world/`:
-  - every recorded screen still classifies to the same signature, so a detector change that
-    alters how a known screen reads fails here;
-  - the journey replays with `TraceBackend`: the navigator is sent to the same targets in the
-    same order and must send the same inputs it sent against the real game, step by step.
+- `TestRecordedWorld` checks that every screen recorded in `world/` still classifies to the
+  same signature, so a detector change that alters how a known screen reads fails here.
 
-`SimBackend` (in `sim.py`) treats the recording as a graph instead, so targets can be visited
-in orders that were never recorded. It raises `Unexplored` when the navigator tries an input
-the recording has no outcome for.
+`SimBackend` (in `sim.py`) treats the recording as a graph, so targets can be visited in orders
+that were never recorded; `test_sim_fuzz.py` sends the navigator to the recorded targets in
+random orders. It raises `Unexplored` when the navigator tries an input the recording has no
+outcome for.
 
 ## Recording a world
 
@@ -35,7 +35,7 @@ python -m harness.record_world harness/world 60 --seed 7
 
 It sends the navigator to 60 random targets and saves every screen it read (masked by
 `privacy.py`, downscaled to 1280 wide), the transitions between them, and the exact trace.
-Look through `world/states/*.jpg` by eye before committing a recording.
+Look through `world/states/*.jpg` by eye before using a recording.
 
 ## Privacy
 

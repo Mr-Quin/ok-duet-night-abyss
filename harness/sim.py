@@ -1,10 +1,6 @@
 """Replay a recorded world as a backend, so the navigator can run without the game.
 
-TraceBackend replays one recorded journey exactly: it shows the screens in the order they were
-read and checks that the navigator sends the same inputs it sent live. Any difference raises
-Diverged, which is what a regression test wants.
-
-SimBackend treats the world as a graph instead, so the navigator can be sent to targets in an
+SimBackend treats the world as a graph, so the navigator can be sent to targets in an
 order that was never recorded. Inputs are buffered until the navigator next looks at the
 screen; they then pick a recorded transition, and inputs never recorded from that screen
 raise Unexplored, meaning the recording does not cover that path.
@@ -13,17 +9,13 @@ import cv2
 
 from src.device import Device, Screen
 
-from harness.world import World, region_key, same_action
+from harness.world import World
 
 
 class Unexplored(AssertionError):
     def __init__(self, world, state, actions):
         info = world.states.get(state, {})
         super().__init__('no recorded transition from %s (%s) for %s' % (state, info.get('signature'), actions))
-
-
-class Diverged(AssertionError):
-    pass
 
 
 class Recorded(Device):
@@ -46,48 +38,6 @@ class Recorded(Device):
 
     def thumb(self):
         return cv2.resize(cv2.cvtColor(self.frame(), cv2.COLOR_BGR2GRAY), (32, 18)).astype('int16')
-
-
-class TraceBackend(Recorded):
-    def __init__(self, world, trace):
-        self.world = world if isinstance(world, World) else World.load(world)
-        self.trace = trace
-        self.step = -1
-        self.buffer = []
-
-    def seen(self, step):
-        entry = self.trace[step]
-        return entry.get('obs', entry['state'])
-
-    def frame(self):
-        return self.world.image(self.seen(max(self.step, 0)))
-
-    def ocr(self, img):
-        return self.world.items(self.seen(max(self.step, 0)))
-
-    def ocr_region(self, scr, x0, y0, x1, y1, scale=2.0):
-        step = self.trace[self.step]
-        key = region_key((x0, y0, x1, y1))
-        if key in step.get('regions', {}):
-            return step['regions'][key]
-        return self.world.region(step['state'], (x0, y0, x1, y1))
-
-    def read(self):
-        if self.step >= 0:
-            expected = [tuple(a) for a in self.trace[self.step]['actions']]
-            if len(expected) != len(self.buffer) or not all(same_action(a, b) for a, b in zip(expected, self.buffer)):
-                info = self.world.states[self.trace[self.step]['state']]
-                raise Diverged('step %d on %s: sent %s, recorded %s'
-                               % (self.step, info['signature'], self.buffer, expected))
-        self.step += 1
-        self.buffer = []
-        if self.step >= len(self.trace):
-            raise Diverged('the navigator kept going after the recording ended')
-        seen = self.seen(self.step)
-        return Screen(self.world.image(seen), self.world.items(seen))
-
-    def settle(self, before, *args, **kwargs):
-        return True
 
 
 class SimBackend(Recorded):

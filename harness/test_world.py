@@ -1,4 +1,4 @@
-"""Navigator end to end without the game: replay the recorded world and the screen fixtures.
+"""Navigator checks without the game: the recorded world's screens and the screen fixtures.
 
     python -m unittest harness/test_world.py
 """
@@ -6,23 +6,19 @@ import glob
 import json
 import os
 import re
-import shutil
-import tempfile
 import unittest
 
 import cv2
 import numpy as np
 
-from src.nav import Nav, NavError, targets
 from src.nav import screens as S
 from src.device import Screen
 
 from harness import privacy
-from harness.sim import TraceBackend
 from harness.world import World, signature
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# DNA_WORLD points at another recording, e.g. a fresh one to check before committing it
+# DNA_WORLD points at another recording, e.g. a fresh one to compare with the current one
 WORLD = os.environ.get('DNA_WORLD') or os.path.join(HERE, 'world')
 FIXTURES = os.path.join(HERE, 'fixtures')
 
@@ -68,6 +64,7 @@ def load_fixture(name):
         return Screen(img, json.load(f)['items'])
 
 
+@unittest.skipUnless(os.path.isdir(FIXTURES), 'no screen fixtures')
 class TestFixtures(unittest.TestCase):
     def test_every_fixture_classifies(self):
         atlas = S.load_atlas()
@@ -82,17 +79,10 @@ class TestFixtures(unittest.TestCase):
                     self.assertEqual(S.selected_level(scr, info['levels']), SELECTED_LEVEL[name])
 
 
-@unittest.skipUnless(os.path.exists(os.path.join(WORLD, 'plan.json')), 'no recorded world')
+@unittest.skipUnless(os.path.exists(os.path.join(WORLD, 'world.json')), 'no recorded world')
 class TestRecordedWorld(unittest.TestCase):
     def setUp(self):
         self.world = World.load(WORLD)
-        with open(os.path.join(WORLD, 'plan.json'), encoding='utf-8') as f:
-            self.plan = json.load(f)
-        self.tmp = tempfile.mkdtemp()
-        self.cache = self.world.start_cache(self.tmp)
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_states_still_classify_the_same(self):
         atlas = S.load_atlas()
@@ -101,19 +91,6 @@ class TestRecordedWorld(unittest.TestCase):
                 scr = Screen(self.world.image(sid), self.world.items(sid))
                 screen, info = S.classify(scr, atlas)
                 self.assertEqual(signature(scr, screen, info), state['signature'])
-
-    def test_recorded_journey_replays(self):
-        with open(os.path.join(WORLD, 'trace.json'), encoding='utf-8') as f:
-            trace = json.load(f)
-        nav = Nav(TraceBackend(self.world, trace), cache_path=self.cache)
-        for k, entry in enumerate(self.plan['plan']):
-            target = getattr(targets, entry['target'])(**entry['fields'])
-            try:
-                nav.go(target)
-                outcome = 'ok'
-            except NavError as e:
-                outcome = type(e).__name__
-            self.assertEqual(outcome, entry['outcome'], 'step %d: %s' % (k, target))
 
 
 # numbers the game shows to everyone: reward amounts, forge costs, maze progress
