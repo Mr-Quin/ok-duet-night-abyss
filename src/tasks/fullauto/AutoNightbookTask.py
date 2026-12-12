@@ -8,6 +8,7 @@
 import os
 import time
 
+from ok import TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.evidence import checkpoint
@@ -106,7 +107,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
                 recorder = dataset.install(observer)
                 shadow.install(observer)
             claim = self.claim if self.config.get("打完领奖", True) else None
-            loop = RunLoop(self, self.nav, job, observer=observer, between_runs=claim)
+            loop = RunLoop(self, self.nav, job, observer=observer, between_runs=claim, stops=(TaskDisabledException,))
             if recorder:
                 recorder.loop = loop
             until_offered(self, loop.run)

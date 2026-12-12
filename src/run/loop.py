@@ -6,7 +6,6 @@
 import time
 from dataclasses import dataclass
 
-from ok import TaskDisabledException
 from src.device.okscript import OkScriptDevice
 from src.nav import NavError, NoLetters, NoSuchEntry, NotOffered, World
 from src.evidence import checkpoint
@@ -14,6 +13,7 @@ from src.run import observe as O
 from src.run.defence import Defence
 from src.run.expulsion import Expulsion
 from src.run.exploration import Exploration
+from src.run.kit import Kit
 from src.run.mission import MissionControl
 from src.run.skills import Skills
 
@@ -62,13 +62,19 @@ class Job:
     runs: int = 0
 
 
+def task_keys(task):
+    return {'combat': task.get_combat_key(), 'ultimate': task.get_ultimate_key(),
+            'geniemon': task.get_geniemon_key(), 'dodge': task.get_dodge_key(), 'interact': task.get_interact_key()}
+
+
 class RunLoop:
     def __init__(self, task, nav, job, observer=None, clock=time.time, behaviours=BEHAVIOURS, between_runs=None,
-                 mission=None, skills=None):
+                 mission=None, skills=None, keys=None, stops=()):
         """between_runs：一局打完后调用（最多每 CLAIM_EVERY 秒一次），可以随意导航，之后重新进关卡。
 
         mission 管开局、弹窗和撤离的按钮（见 mission.py），skills 按技能槽放技能（见 skills.py），
-        不给时用任务的「全局任务设定」和「全局技能设定」。
+        不给时用任务的「全局任务设定」和「全局技能设定」。keys 是各种按键，不给时从任务的按键设置里读。
+        stops 是表示有人叫停的异常，碰到时不重试、直接往外抛。
         """
         self.task, self.nav, self.job = task, nav, job
         self.between_runs = between_runs
@@ -76,9 +82,11 @@ class RunLoop:
         self.behaviours = behaviours
         self.observer = observer or O.Observer(OkScriptDevice(task))
         self.mission = mission or MissionControl(self.observer.dev, task.commission_config, log=task.log_info)
-        self.skills = skills or Skills(self.observer.dev, task.commission_skill_config,
-                                       {'combat': task.get_combat_key(), 'ultimate': task.get_ultimate_key(),
-                                        'geniemon': task.get_geniemon_key()}, clock)
+        keys = keys if keys is not None else task_keys(task)
+        self.skills = skills or Skills(self.observer.dev, task.commission_skill_config, keys, clock)
+        self.kit = Kit(self.observer.dev, self.mission, self.skills, keys, getattr(task, 'config', {}), clock,
+                       task.log_info)
+        self.stops = (JobStopped,) + tuple(stops)
         self.clock = clock
         self.behaviour = None
         self.mode = ''
@@ -101,7 +109,7 @@ class RunLoop:
         if kind is None:
             raise UnsupportedMission(self.mode)
         if type(self.behaviour) is not kind:
-            self.behaviour = kind(self.task, self.mission, self.skills)
+            self.behaviour = kind(self.kit)
         self.hands_off = self.job.rounds > 1
         # 游戏的自动轮次 N 表示打完第一轮后再自动打 N 轮，0 就是关掉
         self.nav.set_auto_rounds(self.job.rounds - 1)
@@ -120,7 +128,7 @@ class RunLoop:
                 try:
                     if getattr(self, 'on_' + state)(now):
                         break
-                except (TaskDisabledException, JobStopped):
+                except self.stops:
                     raise
                 except Exception as e:
                     self.failures += 1
