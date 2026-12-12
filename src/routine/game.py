@@ -38,6 +38,8 @@ class Game:
 
     def enter(self, target):
         """到任务的开始界面。旧任务按自己的轮次设置处理轮次弹窗，游戏的自动轮次会抢先点掉弹窗。"""
+        # 游戏不在前台时点击走 PostMessage，委托卡片只会被选中、打不开
+        self.nav.b.activate()
         self.nav.go(target)
         try:
             self.nav.set_auto_rounds(0)
