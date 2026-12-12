@@ -236,7 +236,7 @@ class RunLoop:
         self.mission.letter_reward()
 
     def on_result(self, now):
-        if self.live and self.hands_off and self.behaviour.result_each_round:
+        if self.live and self.behaviour.result_each_round:
             # 每轮打完都出一次结算界面，自动轮次没打完时游戏倒计时几秒后自己开下一轮；一直停在这里才是整局结束
             self.count_round()
             if self.game_goes_on(now):
