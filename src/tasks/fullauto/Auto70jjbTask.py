@@ -3,6 +3,7 @@ import time
 
 from ok import Logger, TaskDisabledException
 from src.dna_ui.Defs import REF_WIDTH, REF_HEIGHT
+from src.routine import entry
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 from src.tasks.CommissionsTask import CommissionsTask, QuickAssistTask
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -23,6 +24,7 @@ class Auto70jjbTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.group_icon = FluentIcon.CAFE
 
         self.setup_commission_config()
+        entry.setup(self, '扼守/无尽', source='夜航手册', level=70)
 
         self.action_timeout = 10
         self.quick_assist_task = QuickAssistTask(self)
