@@ -105,18 +105,25 @@ class TestStuck(unittest.TestCase):
 
 
 class SliderBackend(FakeBackend):
-    """开始界面的自动轮次面板。点滑条落在点的位置再差 miss 轮（track=False 时点了没反应），按钮每次一轮。"""
+    """开始界面的自动轮次面板。点滑条落在点的位置再差 miss 轮（track=False 时点了没反应），按钮每次一轮，点开关切换开关。"""
+    LABEL_Y = 0.62
 
-    def __init__(self, rounds, miss=0, track=True):
+    def __init__(self, rounds, miss=0, track=True, on=True):
         super().__init__()
-        self.rounds, self.miss, self.track = rounds, miss, track
+        self.rounds, self.miss, self.track, self.on = rounds, miss, track, on
 
     def read(self):
-        return screen((T.START[0], 0.85, 0.9), (T.AUTO_LABEL, 0.62, 0.6), ('轮次 %d/99' % self.rounds, 0.78, 0.643))
+        img = np.zeros((720, 1280, 3), np.uint8)
+        if self.on:
+            img[int((self.LABEL_Y - 0.012) * 720):int((self.LABEL_Y + 0.012) * 720), int(0.905 * 1280):int(0.94 * 1280)] = 255
+        return Screen(img, [{'t': t, 'x': x, 'y': y} for t, x, y in (
+            (T.START[0], 0.85, 0.9), (T.AUTO_LABEL, 0.62, self.LABEL_Y), ('轮次 %d/99' % self.rounds, 0.86, self.LABEL_Y))])
 
     def click(self, x, y):
         super().click(x, y)
-        if x in (S.AUTO_MIN_X, S.AUTO_MAX_X):
+        if x == S.AUTO_SWITCH_X:
+            self.on = not self.on
+        elif x in (S.AUTO_MIN_X, S.AUTO_MAX_X):
             self.rounds = 1 if x == S.AUTO_MIN_X else 99
         elif x in (S.AUTO_PLUS_X, S.AUTO_MINUS_X):
             self.rounds += 1 if x == S.AUTO_PLUS_X else -1
@@ -145,6 +152,18 @@ class TestAutoRounds(unittest.TestCase):
         Nav(backend).set_auto_rounds(41)
         self.assertEqual(backend.rounds, 41)
         self.assertNotIn(('click', round(S.auto_slider_x(41), 3), 0.682), backend.actions)
+
+    def test_a_switch_that_is_off_is_turned_on_before_setting_rounds(self):
+        backend = SliderBackend(1, on=False)
+        Nav(backend).set_auto_rounds(3)
+        self.assertTrue(backend.on)
+        self.assertEqual(backend.rounds, 3)
+        self.assertEqual(backend.actions[0], ('click', S.AUTO_SWITCH_X, SliderBackend.LABEL_Y))
+
+    def test_rounds_off_turns_the_switch_off(self):
+        backend = SliderBackend(5)
+        Nav(backend).set_auto_rounds(0)
+        self.assertFalse(backend.on)
 
 class TestStartingTheGame(unittest.TestCase):
     VERSION = ('OS_ Windows_ Product_1.6.208.1', 0.11, 0.99)
