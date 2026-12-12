@@ -90,7 +90,7 @@ def behaviour(kind_name, begins=None, ticks=None, each=False):
         results = list(begins or [])
         tick_results = list(ticks or [])
 
-        def __init__(self, task):
+        def __init__(self, task, mission):
             pass
 
         def begin(self):

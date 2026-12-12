@@ -6,6 +6,7 @@ import os
 import time
 
 from src.device.okscript import OkScriptDevice
+from src.run.waves import NO_WAVE, Waves
 from src.walk import routes
 from src.walk.marker_walk import MarkerWalk
 from src.walk.minimap import MapLibrary
@@ -17,9 +18,11 @@ class Defence:
     names = ('扼守',)
     result_each_round = False
 
-    def __init__(self, task, clock=time.time):
+    def __init__(self, task, mission, clock=time.time):
         self.task = task
+        self.mission = mission
         self.clock = clock
+        self.waves = Waves(mission.dev, clock, log=task.log_info)
         self.maps = MapLibrary()
         self.routes = routes.RouteLibrary()
         self.wave, self.wave_since = -1, 0
@@ -27,17 +30,18 @@ class Defence:
     def begin(self):
         """一局开始：走到防守点。返回 False 表示没走到、已经放弃了这一局。"""
         task = self.task
-        task.reset_wave_info()
+        self.waves.reset()
         task.skill_tick.reset()
         # 刚进局内时小地图和目标标记还没画出来，按 ESC 也不出菜单
         task.sleep(2)
         if not self.walk():
             # 已经走了一段，离目标点旁的复位点最近；复位后不在防守范围里就从那儿再按标记走一次
-            if not task.reset_and_transport() or not (self.wave_started(RESET_WAVE_WAIT) or self.walk_from_here()):
+            if not self.mission.reset_position() or not (self.wave_started(RESET_WAVE_WAIT) or
+                                                         self.walk_from_here()):
                 task.log_info("复位后也没开始波次，放弃这一局")
-                task.exit_mission()
+                self.mission.give_up()
                 return False
-        self.wave, self.wave_since = task.current_wave, self.clock()
+        self.wave, self.wave_since = self.waves.current, self.clock()
         return True
 
     def next_round(self):
@@ -47,14 +51,14 @@ class Defence:
     def tick(self):
         """在防守范围里打。返回 False 表示波次超时、已经放弃了这一局。"""
         task = self.task
-        task.get_wave_info()
-        in_combat = task.current_wave != -1
-        if task.current_wave != self.wave:
-            self.wave, self.wave_since = task.current_wave, self.clock()
+        wave = self.waves.read()
+        in_combat = wave != NO_WAVE
+        if wave != self.wave:
+            self.wave, self.wave_since = wave, self.clock()
         # 读不出波次时也要计时，不然一直读不出就永远不会超时
         if task.combat_detection_enabled() and self.clock() - self.wave_since >= task.config.get("超时时间", 120):
             task.log_info("波次超时，放弃这一局")
-            task.exit_mission()
+            self.mission.give_up()
             return False
         if task.skills_ready(in_combat):
             task.skill_tick()
@@ -62,12 +66,10 @@ class Defence:
 
     def wave_started(self, timeout=3, quiet=False):
         """到了目标点波次就会开始；没开始说明其实没到（比如距离读错了）。"""
-        task = self.task
-        task.current_wave = -1
-        if task.wait_until(lambda: task.current_wave != -1, post_action=task.get_wave_info, time_out=timeout):
+        if self.waves.started(timeout):
             return True
         if not quiet:
-            task.log_info("走到了但波次没开始")
+            self.task.log_info("走到了但波次没开始")
         return False
 
     def reach(self, walker, seen):
