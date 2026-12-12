@@ -121,7 +121,7 @@ class SliderBackend(FakeBackend):
 
     def click(self, x, y):
         super().click(x, y)
-        if x == round(S.AUTO_SWITCH_X, 3):
+        if x == S.AUTO_SWITCH_X:
             self.on = not self.on
         elif x in (S.AUTO_MIN_X, S.AUTO_MAX_X):
             self.rounds = 1 if x == S.AUTO_MIN_X else 99
