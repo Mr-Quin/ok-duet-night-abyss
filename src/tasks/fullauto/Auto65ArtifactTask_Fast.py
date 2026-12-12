@@ -3,6 +3,7 @@ import time
 import win32con
 
 from ok import Logger, TaskDisabledException
+from src.routine import entry
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 from src.tasks.CommissionsTask import CommissionsTask, Mission
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -26,6 +27,7 @@ class Auto65ArtifactTask_Fast(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.group_icon = FluentIcon.CAFE
 
         self.setup_commission_config()
+        entry.setup(self, '扼守/无尽', source='夜航手册', level=65)
         substrings_to_remove = ["轮次"]
         keys_to_delete = [key for key in self.default_config for sub in substrings_to_remove if sub in key]
         for key in keys_to_delete:

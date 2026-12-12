@@ -5,6 +5,7 @@ import cv2
 from typing import Callable
 
 from ok import Logger, TaskDisabledException
+from src.routine import entry
 from src.tasks.CommissionsTask import CommissionsTask, QuickAssistTask, Mission, _default_movement
 from src.tasks.BaseCombatTask import BaseCombatTask
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
@@ -25,6 +26,7 @@ class AutoHedge(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.group_icon = FluentIcon.VIEW
 
         self.setup_commission_config()
+        entry.setup(self, '避险')
         self.setup_mission_start_config()
         self.setup_combat_detection_config()
         keys_to_remove = ["轮次"]
