@@ -93,9 +93,10 @@ class TestRecordedWorld(unittest.TestCase):
                 self.assertEqual(signature(scr, screen, info), state['signature'])
 
 
-# numbers the game shows to everyone: reward amounts, forge costs, maze progress, and the
-# nightbook's +300% drop bonus as OCR sometimes reads it
-PUBLIC_NUMBERS = {'30000', '0/36000', '280000', '+30006'}
+# numbers the game shows to everyone: reward amounts, forge costs, maze progress
+PUBLIC_NUMBERS = {'30000', '0/36000', '280000'}
+# OCR now and then reads the nightbook's +300% drop bonus with a digit for the percent sign
+DROP_BONUS = re.compile(r'\+300\d')
 
 
 def saved_images():
@@ -135,7 +136,7 @@ class TestPrivacy(unittest.TestCase):
                 number = i['t'].replace(',', '')
                 if x0 <= i['x'] <= x1 and y0 <= i['y'] <= y1:
                     continue
-                if re.search(r'\d{5,}', number) and number not in PUBLIC_NUMBERS:
+                if re.search(r'\d{5,}', number) and number not in PUBLIC_NUMBERS and not DROP_BONUS.fullmatch(number):
                     self.fail('%s: %r' % (os.path.basename(path), i['t']))
 
 

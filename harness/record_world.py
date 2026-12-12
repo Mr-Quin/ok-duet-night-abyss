@@ -27,7 +27,7 @@ POOL = [World(), MainMenu(), Menu('背包'), Menu('地图'),
         BookSection('今日行程'), BookSection('梦魔残声'), BookSection('歧路足音'),
         Page('迷津'), Page('boss_map')] \
     + [CommissionTab(t) for t in T.TABS] \
-    + [Mission('扼守/无尽', lv=60), Mission('驱离', lv=70)] \
+    + [Mission('扼守/无尽', lv=60), Mission('驱离', lv=60)] \
     + [Nightbook(lv, row) for lv, n in ENTRIES.items() for row in range(n)]
 
 # 开始界面上顺手拨一下自动轮次，把开关和按钮也录进去；不开局的话游戏不会保存这个设置
