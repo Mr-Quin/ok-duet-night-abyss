@@ -65,7 +65,7 @@ class TestBegin(unittest.TestCase):
     def test_a_run_whose_device_is_already_open_goes_straight_to_fighting(self):
         task = FakeTask({box(X.SERUM): ['血清 35%']})
         task.skill_tick = type('Tick', (), {'reset': lambda self: None})()
-        self.assertTrue(X.Exploration(task).begin())
+        self.assertTrue(X.Exploration(task, None).begin())
         self.assertEqual(task.keys, [])
 
 
@@ -74,25 +74,25 @@ class TestOperate(unittest.TestCase):
     def test_interacts_then_quick_solves(self):
         task = FakeTask({box(X.PROMPT): ['', X.PROMPT], box(X.QUICK_SOLVE): ['', X.QUICK_SOLVE, X.QUICK_SOLVE, ''],
                          box(X.SOLVED): ['']})
-        self.assertTrue(X.Exploration(task).operate(FakeWalker()))
+        self.assertTrue(X.Exploration(task, None).operate(FakeWalker()))
         # 提示没出来时往前挪一步，交互键打开机关，F 快速破解
         self.assertEqual(task.keys, ['w', 'g', 'f'])
 
     def test_gives_up_when_the_prompt_never_shows(self):
         task = FakeTask({box(X.PROMPT): ['']})
-        self.assertFalse(X.Exploration(task).operate(FakeWalker()))
+        self.assertFalse(X.Exploration(task, None).operate(FakeWalker()))
         self.assertEqual(task.keys, ['w'] * X.NUDGES)
 
     def test_the_markers_own_label_is_not_the_prompt(self):
         task = FakeTask({box(X.PROMPT): ['操作装置']})
-        self.assertFalse(X.Exploration(task).operate(FakeWalker()))
+        self.assertFalse(X.Exploration(task, None).operate(FakeWalker()))
         self.assertEqual(task.keys, ['w'] * X.NUDGES)
 
     def test_turns_to_a_device_beside_the_character_before_stepping(self):
         task = FakeTask({box(X.PROMPT): ['', '', X.PROMPT], box(X.QUICK_SOLVE): ['', X.QUICK_SOLVE, ''],
                          box(X.SOLVED): ['']})
         walker = FakeWalker([(0.4, 2), (0.1, 2), (0.01, 1)])
-        self.assertTrue(X.Exploration(task).operate(walker))
+        self.assertTrue(X.Exploration(task, None).operate(walker))
         # 偏得多时只转不走，转得差不多了边转边走
         self.assertEqual(walker.turns, [0.4, 0.1])
         self.assertEqual(task.keys[:2], ['w', 'g'])

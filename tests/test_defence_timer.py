@@ -4,15 +4,26 @@ import unittest
 from src.run.defence import Defence
 
 
+class FakeWaves:
+    def __init__(self):
+        self.current = 0
+
+    def read(self):
+        return self.current
+
+
+class FakeMission:
+    def __init__(self):
+        self.gave_up = False
+
+    def give_up(self):
+        self.gave_up = True
+
+
 class FakeTask:
     def __init__(self):
-        self.current_wave = 0
         self.config = {'超时时间': 90}
         self.logs = []
-        self.exited = False
-
-    def get_wave_info(self):
-        pass
 
     def combat_detection_enabled(self):
         return True
@@ -23,15 +34,13 @@ class FakeTask:
     def log_info(self, message):
         self.logs.append(message)
 
-    def exit_mission(self):
-        self.exited = True
-
 
 def defence(task, clock):
     # 不走 __init__：它会读地图和路线文件，这里只测计时
     d = Defence.__new__(Defence)
     d.task, d.clock = task, clock
-    d.wave, d.wave_since = task.current_wave, clock()
+    d.mission, d.waves = FakeMission(), FakeWaves()
+    d.wave, d.wave_since = d.waves.current, clock()
     return d
 
 
@@ -48,7 +57,7 @@ class TestDefenceTimer(unittest.TestCase):
             self.now += 60
             self.d.next_round()
             self.assertTrue(self.d.tick())
-        self.assertFalse(self.task.exited)
+        self.assertFalse(self.d.mission.gave_up)
 
     def test_a_wave_stuck_in_one_round_still_times_out(self):
         self.now += 89

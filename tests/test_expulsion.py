@@ -5,6 +5,8 @@ from src.run import expulsion as E
 
 
 class FakeTask:
+    """同时代替任务和 MissionControl。"""
+
     def __init__(self, readings):
         self.readings = list(readings)
         self.config = {"超时时间": 60}
@@ -21,7 +23,7 @@ class FakeTask:
     def log_info(self, msg):
         pass
 
-    def exit_mission(self):
+    def give_up(self):
         self.gave_up = True
 
 
@@ -31,7 +33,7 @@ class TestExpulsionStart(unittest.TestCase):
         task = FakeTask([''])
         task.sleep = lambda seconds: None
         task.apply_afk_mode = lambda: False
-        self.assertFalse(E.Expulsion(task).begin())
+        self.assertFalse(E.Expulsion(task, task).begin())
         self.assertTrue(task.gave_up)
 
 
@@ -42,7 +44,7 @@ class TestExpulsionTimeout(unittest.TestCase):
 
     def play(self, readings, seconds):
         task = FakeTask(readings)
-        behaviour = E.Expulsion(task, clock=lambda: self.now[0])
+        behaviour = E.Expulsion(task, task, clock=lambda: self.now[0])
         behaviour.since = self.now[0]
         alive = True
         for _ in range(seconds // E.PROGRESS_EVERY):
@@ -70,7 +72,7 @@ class TestExpulsionTimeout(unittest.TestCase):
 
     def test_a_new_auto_round_restarts_the_timer(self):
         task = FakeTask([''])
-        behaviour = E.Expulsion(task, clock=lambda: self.now[0])
+        behaviour = E.Expulsion(task, task, clock=lambda: self.now[0])
         behaviour.since = self.now[0]
         for step in range(100 // E.PROGRESS_EVERY):
             self.now[0] += E.PROGRESS_EVERY
