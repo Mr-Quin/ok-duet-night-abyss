@@ -90,7 +90,7 @@ def behaviour(kind_name, begins=None, ticks=None, each=False):
         results = list(begins or [])
         tick_results = list(ticks or [])
 
-        def __init__(self, task, mission, skills):
+        def __init__(self, kit):
             pass
 
         def begin(self):
@@ -115,7 +115,7 @@ def run(script, job, mode='扼守/无尽', begins=None, hold=1, nav=None, behavi
     look = lambda t: frames.pop(0) if len(frames) > 1 else frames[0]
     defence, expulsion = behaviour('扼守', begins, ticks), behaviour('驱离', begins)
     loop = L.RunLoop(task, nav, job, observer=O.Observer(task, look), clock=lambda: task.now,
-                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task, skills=task)
+                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task, skills=task, keys={})
     loop.run()
     return task, nav, loop, defence, expulsion
 
@@ -247,6 +247,25 @@ class TestRunLoop(unittest.TestCase):
             run([O.IN_RUN, O.RESULT], L.Job('target', rounds=1, runs=1), behaviours=(Stops,))
         self.assertEqual(Stops.log, ['begin'])
 
+    def test_a_stop_from_the_caller_is_raised_without_retrying(self):
+        class Stopped(Exception):
+            pass
+
+        class Stops(behaviour('扼守')):
+            def begin(self):
+                Stops.log.append('begin')
+                raise Stopped()
+
+        task, nav = FakeTask(), FakeNav('扼守')
+        frames = [O.IN_RUN] * 4 + [O.RESULT]
+        loop = L.RunLoop(task, nav, L.Job('target', rounds=1, runs=1),
+                         observer=O.Observer(task, lambda t: frames.pop(0) if len(frames) > 1 else frames[0]),
+                         clock=lambda: task.now, behaviours=(Stops,), mission=task, skills=task, keys={},
+                         stops=(Stopped,))
+        with self.assertRaises(Stopped):
+            loop.run()
+        self.assertEqual(Stops.log, ['begin'])
+
     def test_a_single_frame_of_the_result_screen_mid_run_is_ignored(self):
         frames = [O.IN_RUN] * 4 + [O.RESULT] + [O.IN_RUN] * 4 + [O.ROUND_DIALOG] * 2 + [O.RESULT] * 2
         task, _, loop, _, _ = run(None, L.Job('target', rounds=1, runs=1), mode='扼守', frames=frames)
@@ -278,7 +297,7 @@ class TestRunLoop(unittest.TestCase):
         for mode in ('驱离', '驱逐', '避险'):
             task, nav = FakeTask(), FakeNav(mode)
             loop = L.RunLoop(task, nav, L.Job('target', rounds=99, runs=1),
-                             observer=O.Observer(task, lambda t: O.START), mission=task, skills=task)
+                             observer=O.Observer(task, lambda t: O.START), mission=task, skills=task, keys={})
             loop.enter()
             self.assertEqual(nav.calls[-1], ('auto', 98), mode)
 
@@ -300,7 +319,7 @@ class TestRunLoop(unittest.TestCase):
             names = ('探险',)
         task, nav = FakeTask(), FakeNav('探险')
         loop = L.RunLoop(task, nav, L.Job('target', runs=1), observer=O.Observer(task, lambda t: O.START),
-                         behaviours=(Child, parent), mission=task, skills=task)
+                         behaviours=(Child, parent), mission=task, skills=task, keys={})
         loop.enter()
         nav.mode = '驱离'
         loop.enter()
