@@ -93,8 +93,9 @@ class TestRecordedWorld(unittest.TestCase):
                 self.assertEqual(signature(scr, screen, info), state['signature'])
 
 
-# numbers the game shows to everyone: reward amounts, forge costs, maze progress
-PUBLIC_NUMBERS = {'30000', '0/36000', '280000'}
+# numbers the game shows to everyone: reward amounts, forge costs, maze progress, and the
+# nightbook's +300% drop bonus as OCR sometimes reads it
+PUBLIC_NUMBERS = {'30000', '0/36000', '280000', '+30006'}
 
 
 def saved_images():
