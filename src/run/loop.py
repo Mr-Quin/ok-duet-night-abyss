@@ -96,7 +96,7 @@ class RunLoop:
         if kind is None:
             raise UnsupportedMission(self.mode)
         if type(self.behaviour) is not kind:
-            self.behaviour = kind(self.task)
+            self.behaviour = kind(self.task, self.mission)
         self.hands_off = self.job.rounds > 1
         # 游戏的自动轮次 N 表示打完第一轮后再自动打 N 轮，0 就是关掉
         self.nav.set_auto_rounds(self.job.rounds - 1)

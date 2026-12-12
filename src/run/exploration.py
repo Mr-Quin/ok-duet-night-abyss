@@ -45,13 +45,13 @@ class Exploration(Expulsion):
         seen = walker.wait_for_marker(timeout=10)
         if seen is None:
             task.log_info("没找到装置的标记，放弃这一局")
-            task.exit_mission()
+            self.mission.give_up()
             return False
         walker.run(seen, arrive=ARRIVE_METRES)
         if not self.operate(walker):
             task.log_info("没能操作装置，放弃这一局")
             task.screenshot("explore_operate_failed")
-            task.exit_mission()
+            self.mission.give_up()
             return False
         self.restart_timer()
         return True
