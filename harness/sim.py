@@ -27,7 +27,7 @@ class Recorded(Device):
     def drag(self, x0, y0, x1, y1):
         self.buffer.append(('drag', x0, y0, x1, y1))
 
-    def key(self, name):
+    def key(self, name, hold=None):
         self.buffer.append(('key', name))
 
     def scroll(self, x, y, notches):
