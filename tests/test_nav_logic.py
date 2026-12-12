@@ -360,6 +360,16 @@ class TestStartScreen(unittest.TestCase):
             E.open_letter(nav, screen(*tab), 'commission', ('start', T.TABS[2]), {})
         self.assertEqual(backend.actions, [])
 
+    def test_every_column_out_of_letters_is_reported_as_no_letters(self):
+        tab = [('角色', 0.15, 0.4), ('持有数 0', 0.15, 0.43), ('扼守/无尽', 0.1, 0.72),
+               ('武器', 0.37, 0.4), ('持有数 0', 0.37, 0.43), ('探险/无尽', 0.32, 0.72)]
+        nav, backend = navigator(Letter(T.ENDLESS))
+        with self.assertRaises(NoLetters) as raised:
+            E.open_letter(nav, screen(*tab), 'commission', ('start', T.TABS[2]), {})
+        self.assertIsNone(raised.exception.column)
+        self.assertEqual(str(raised.exception), '各栏的密函都用完了')
+        self.assertEqual(backend.actions, [])
+
     def test_the_letter_picker_is_not_the_manual_popup(self):
         before = screen((T.LETTER_TITLE, 0.47, 0.33), (T.MANUAL_SKIP, 0.47, 0.48), ('Space', 0.77, 0.64),
                         (T.LETTER_GIVE_UP, 0.61, 0.64))

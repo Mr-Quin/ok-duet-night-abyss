@@ -152,7 +152,7 @@ def open_letter(nav, scr, here, nxt, info):
         return nav.wait(3)
     cols = [nav.goal['column']] if nav.goal['column'] else list(heads)
     empty = [c for c in heads if letters_left(scr, heads[c]) == 0]
-    if nav.goal['column'] in empty:
+    if nav.goal['column'] in empty or len(empty) == len(heads):
         raise NoLetters(nav.goal['column'])
     for col in cols:
         if col not in heads or col in empty:
