@@ -10,7 +10,6 @@ import datetime
 import time
 from dataclasses import dataclass
 
-from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.evidence import checkpoint
 from src.routine.steps import BREAK, END, ENDLESS, LETTERS_LEFT, NEXT_ROUND, RESULT, Check, If, Loop, Step, Wait
@@ -59,12 +58,13 @@ class _End(Exception):
     pass
 
 
-def run_steps(routine, steps, tasks, keep_going=False, game=None, clock=time.time):
+def run_steps(routine, steps, tasks, keep_going=False, game=None, clock=time.time, stops=()):
     """tasks 是 {类名: 任务}，game 管回大世界和看委托密函（见 game.py）。
 
-    返回每一步的结果；有一步失败就抛 StepFailed，keep_going 时跑完再抛。
+    返回每一步的结果；有一步失败就抛 StepFailed，keep_going 时跑完再抛。stops 是表示叫停或提前结束的异常，
+    碰到时整个流程停下，不算哪一步失败。
     """
-    run = _Run(routine, tasks, keep_going, game, clock)
+    run = _Run(routine, tasks, keep_going, game, clock, stops)
     try:
         run.block(steps, '', None)
     except _End:
@@ -75,8 +75,9 @@ def run_steps(routine, steps, tasks, keep_going=False, game=None, clock=time.tim
 
 
 class _Run:
-    def __init__(self, routine, tasks, keep_going, game, clock):
+    def __init__(self, routine, tasks, keep_going, game, clock, stops):
         self.routine, self.tasks, self.keep_going, self.game, self.clock = routine, tasks, keep_going, game, clock
+        self.stops = tuple(stops)
         self.facts = {}
         self.results = []
 
@@ -119,7 +120,7 @@ class _Run:
         checkpoint(self.routine, f'step{label}-start', f'第 {label} 步开始：{title}')
         try:
             result.outcome = fn() or RAN
-        except (TaskDisabledException, FinishedException):
+        except self.stops:
             raise
         except Exception as e:
             result.error = str(e) or type(e).__name__

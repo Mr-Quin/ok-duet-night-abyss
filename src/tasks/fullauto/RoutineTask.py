@@ -4,6 +4,7 @@ import json
 from qfluentwidgets import FluentIcon
 
 from ok import TaskDisabledException
+from ok.task.exceptions import FinishedException
 from ok.core.events import communicate
 from src.device.okscript import OkScriptDevice
 from src.nav import CACHE_PATH, Nav
@@ -76,7 +77,8 @@ class RoutineTask(BaseDNATask):
         checkpoint(self, 'ready', "游戏可以操作了，开始跑步骤")
         game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH))
         try:
-            results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game)
+            results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game,
+                                stops=(TaskDisabledException, FinishedException))
         except StepFailed as e:
             failed = "；".join(r.line() for r in e.results if not r.ok)
             checkpoint(self, 'end', f"流程没跑完（跑了 {len(e.results)} 步）：{failed}", notify=True)
