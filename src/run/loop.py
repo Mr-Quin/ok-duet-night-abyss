@@ -79,6 +79,7 @@ class RunLoop:
         self.live = False
         self.rounds_seen = 0
         self.counted_dialog = None
+        self.left = False
         self.acted_on, self.acted_at = None, 0
         self.renavigated_at = 0
         self.failures = 0
@@ -148,6 +149,7 @@ class RunLoop:
             # 重新导航每次都能走到开始界面，所以只有真的进了局才算出错后缓过来了
             self.failures = 0
             self.rounds_seen = 0
+            self.left = False
             checkpoint(self.task, f'run{self.runs_done + 1}-start', f"第 {self.runs_done + 1} 局开始（{self.mode}）")
             if not self.behaviour.begin():
                 self.gave_up()
@@ -200,6 +202,7 @@ class RunLoop:
         checkpoint(self.task, f'run{self.runs_done + 1}-leave',
                    "轮次弹窗一直没自动继续，撤离" if self.hands_off else f"打完 {self.rounds_seen} 轮，撤离")
         self.task.quit_mission()
+        self.left = True
         self.acted(now)
 
     def on_manual(self, now):
@@ -278,6 +281,11 @@ class RunLoop:
             if self.nav.dismiss_popup():
                 return
         if now - max(self.observer.since, self.renavigated_at) >= STALL_SECONDS:
+            # 已经撤离或打满了轮次，结算界面却一直认不出来：这一局其实打完了，先记上再重新导航，不然会一直重开
+            if self.live and (self.left or self.rounds_seen >= self.job.rounds):
+                self.finish_run()
+                if self.done():
+                    return True
             checkpoint(self.task, f'run{self.runs_done + 1}-stalled', f"停在认不出的画面 {STALL_SECONDS} 秒，重新导航到关卡")
             self.enter()
             self.renavigated_at = self.clock()
