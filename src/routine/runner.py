@@ -8,13 +8,11 @@
 """
 import datetime
 import time
-from contextlib import contextmanager
 from dataclasses import dataclass
 
 from ok.task.exceptions import FinishedException, TaskDisabledException
 
 from src.evidence import checkpoint
-from src.routine import entry
 from src.routine.steps import BREAK, END, ENDLESS, LETTERS_LEFT, NEXT_ROUND, RESULT, Check, If, Loop, Step, Wait
 
 RAN, SKIPPED, FAILED = '跑了', '跳过', '失败'
@@ -47,42 +45,6 @@ class StepFailed(Exception):
         self.results = results
         failed = next(r for r in reversed(results) if not r.ok)
         super().__init__(failed.line())
-
-
-class StepDone(TaskDisabledException):
-    """开够了局数。旧任务把 TaskDisabledException 当正常停止，接住后直接返回。"""
-
-
-class RunBudget:
-    def __init__(self, runs):
-        self.runs = runs
-        self.started = 0
-        self.fired = False
-
-    def before_start(self):
-        if self.started >= self.runs:
-            self.fired = True
-            raise StepDone(f'开够 {self.runs} 局了')
-        self.started += 1
-
-
-_budget = None
-
-
-@contextmanager
-def run_budget(runs):
-    global _budget
-    _budget = RunBudget(runs)
-    try:
-        yield _budget
-    finally:
-        _budget = None
-
-
-def before_start():
-    """旧任务每次点开始或再次进行之前调；流程里开够了局数就抛 StepDone。"""
-    if _budget is not None:
-        _budget.before_start()
 
 
 class _Break(Exception):
@@ -145,21 +107,6 @@ class _Run:
         def run():
             child.run()
             return child.routine_facts.pop(RESULT, RAN)
-
-        def run_upstream():
-            self.game.enter(entry.target(child.config, child.entry_mode))
-            runs = max(1, int(child.config.get(entry.RUNS, 1) or 1))
-            with run_budget(runs) as budget:
-                try:
-                    child.run()
-                except StepDone:
-                    pass
-            if not budget.fired:
-                raise Exception(f'开了 {budget.started} 局就停了，要开 {runs} 局')
-            return RAN
-
-        if getattr(child, 'entry_mode', None):
-            run = run_upstream
         try:
             self.attempt(label, child.name, run, child)
         finally:
