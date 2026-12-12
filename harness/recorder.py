@@ -52,9 +52,9 @@ class RecordingBackend:
         self.pending.append(('drag', round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4)))
         self.inner.drag(x0, y0, x1, y1)
 
-    def key(self, name):
+    def key(self, name, hold=None):
         self.pending.append(('key', name))
-        self.inner.key(name)
+        self.inner.key(name, hold)
 
     def scroll(self, x, y, notches):
         self.pending.append(('scroll', notches))

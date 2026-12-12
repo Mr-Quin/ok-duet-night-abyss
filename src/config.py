@@ -248,3 +248,7 @@ config = {
         "sha256": "689e7ff6f6120a966f4830f520fb6a294828acaeeb9d7d0214606a5732f4783c",
     },
 }
+
+# 录制导航只在带 harness 的 fork 里有，发布包里没有这个文件夹
+if os.path.exists(os.path.join(os.path.dirname(__file__), '..', 'harness', 'record_task.py')):
+    config['onetime_tasks'].append(["harness.record_task", "RecordWorldTask"])

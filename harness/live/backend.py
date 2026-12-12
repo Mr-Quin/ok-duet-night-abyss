@@ -91,7 +91,7 @@ class LiveBackend(Device):
     def park(self):
         self.call('move?x=%d&y=%d' % self._px(*PARK))
 
-    def key(self, name):
+    def key(self, name, hold=None):
         self.call('key?k=' + name)
 
     def scroll(self, x, y, notches):
