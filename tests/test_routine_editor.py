@@ -124,6 +124,21 @@ class TestRoutineEditor(TaskTestCase):
         ])
         self.assertEqual(self.labels(self.editor()), expected)
 
+    def test_add_a_preset_step_save_and_reopen(self):
+        editor = self.editor()
+        editor.list.setCurrentRow(0)
+        self.add(editor, 'preset:自动夜航手册')
+        self.control(editor, '刷几次').spin_box.setValue(1)
+        expected = ['1. 日常领奖', '2. 预设：自动夜航手册（刷几次=1）']
+        self.assertEqual(self.labels(editor), expected)
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[1], {'preset': '自动夜航手册', 'overrides': {'刷几次': 1}})
+        reopened = self.editor()
+        self.assertEqual(self.labels(reopened), expected)
+        reopened.list.setCurrentRow(1)
+        reopened.reset_step()
+        self.assertEqual(self.labels(reopened)[1], '2. 预设：自动夜航手册')
+
     def test_move_a_step_into_and_out_of_a_loop(self):
         editor = self.editor()
         editor.list.setCurrentRow(0)

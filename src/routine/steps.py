@@ -2,6 +2,7 @@
 
 存成 {'version': 2, 'steps': [...]}，每一项是下面一种：
   {'task': 任务类名, 'overrides': {设置名: 值}}
+  {'preset': 预设名, 'overrides': {设置名: 值}}    用跑这个预设的任务跑预设，设置按那个任务的检查
   {'check': '委托密函'}                         看一眼委托密函，记下有没有无尽委托、还有没有密函
   {'wait': {'minutes': 分钟}}                   回大世界等一段时间
   {'wait': {'until': 条件, 'every': 分钟, 'most': 分钟}}
@@ -65,6 +66,19 @@ class Step:
 
 
 @dataclass(frozen=True)
+class PresetSpec:
+    name: str
+    host: str
+    settings: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class PresetStep:
+    preset: str
+    overrides: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Check:
     what: str = CHECKS[0]
 
@@ -99,6 +113,8 @@ def dump_steps(steps):
 def _dump(s):
     if isinstance(s, Step):
         return {'task': s.task, 'overrides': dict(s.overrides)}
+    if isinstance(s, PresetStep):
+        return {'preset': s.preset, 'overrides': dict(s.overrides)}
     if isinstance(s, Check):
         return {'check': s.what}
     if isinstance(s, Wait):
@@ -136,8 +152,8 @@ def _cond_text(cond):
     return ' 或 '.join(f'{name}={value}' for name, value in cond)
 
 
-def parse_steps(raw, specs):
-    """检查并解析存下来的步骤，specs 是 {类名: TaskSpec}。同一个任务可以出现好几次。"""
+def parse_steps(raw, specs, presets=None):
+    """检查并解析存下来的步骤，specs 是 {类名: TaskSpec}，presets 是 {预设名: PresetSpec}。同一个任务可以出现好几次。"""
     if not isinstance(raw, dict):
         raise StepError('流程格式不对：应该是一个字典')
     if raw.get('version') not in (1, VERSION):
@@ -145,21 +161,30 @@ def parse_steps(raw, specs):
     items = raw.get('steps')
     if not isinstance(items, list):
         raise StepError('流程格式不对：steps 应该是列表')
-    steps = _parse_list(items, specs, '', 0)
-    _check_letter_facts(steps)
+    known = _Known(specs, presets or {})
+    steps = _parse_list(items, known, '', 0)
+    _check_letter_facts(steps, known.presets)
     return steps
 
 
-def _parse_list(items, specs, prefix, depth):
-    return [_parse_item(f'{prefix}{i}', item, specs, depth) for i, item in enumerate(items, 1)]
+@dataclass(frozen=True)
+class _Known:
+    specs: dict
+    presets: dict
 
 
-def _parse_item(label, item, specs, depth):
+def _parse_list(items, known, prefix, depth):
+    return [_parse_item(f'{prefix}{i}', item, known, depth) for i, item in enumerate(items, 1)]
+
+
+def _parse_item(label, item, known, depth):
     where = f'第 {label} 步'
     if not isinstance(item, dict):
-        raise StepError(f'{where}格式不对：应该是字典，要有 task、check、wait、loop 或 if')
+        raise StepError(f'{where}格式不对：应该是字典，要有 task、preset、check、wait、loop 或 if')
     if 'task' in item:
-        return _parse_step(where, item, specs)
+        return _parse_step(where, item, known.specs)
+    if 'preset' in item:
+        return _parse_preset(where, item, known)
     if 'check' in item:
         if item['check'] not in CHECKS:
             raise StepError(f'{where}：检查 {item["check"]!r} 认不出，只能检查{"、".join(CHECKS)}')
@@ -167,7 +192,7 @@ def _parse_item(label, item, specs, depth):
     if 'wait' in item:
         return _parse_wait(where, item['wait'])
     if 'loop' in item:
-        return _parse_loop(label, where, item, specs, depth)
+        return _parse_loop(label, where, item, known, depth)
     if 'if' in item:
         then = item.get('then')
         if then not in ACTIONS:
@@ -175,7 +200,7 @@ def _parse_item(label, item, specs, depth):
         if then != END and depth == 0:
             raise StepError(f'{where}：{then}只能放在循环里')
         return If(_parse_cond(where, item['if']), then)
-    raise StepError(f'{where}：认不出这一步，要有 task、check、wait、loop 或 if')
+    raise StepError(f'{where}：认不出这一步，要有 task、preset、check、wait、loop 或 if')
 
 
 def _parse_step(where, item, specs):
@@ -187,12 +212,27 @@ def _parse_step(where, item, specs):
         raise StepError(f'{where}：没有任务 {name}')
     if name not in ALLOWED and not spec.in_routine:
         raise StepError(f'{where}：{spec.title} 还不能放进流程')
+    return Step(name, _overrides(where, item, spec))
+
+
+def _parse_preset(where, item, known):
+    name = item['preset']
+    preset = known.presets.get(name) if isinstance(name, str) else None
+    if preset is None:
+        raise StepError(f'{where}：没有预设 {name!r}')
+    spec = known.specs.get(preset.host)
+    if spec is None:
+        raise StepError(f'{where}：预设 {name} 要用任务 {preset.host} 来跑，没有这个任务')
+    return PresetStep(name, _overrides(where, item, spec))
+
+
+def _overrides(where, item, spec):
     overrides = item.get('overrides')
     if overrides is None:
         overrides = {}
     if not isinstance(overrides, dict):
         raise StepError(f'{where} {spec.title}：overrides 应该是字典')
-    return Step(name, {key: _check_value(where, spec, key, value) for key, value in overrides.items()})
+    return {key: _check_value(where, spec, key, value) for key, value in overrides.items()}
 
 
 def _parse_wait(where, raw):
@@ -215,7 +255,7 @@ def _parse_wait(where, raw):
     return Wait(until=cond, every=_count(where, raw, 'every', '隔几分钟看一次'), most=most)
 
 
-def _parse_loop(label, where, item, specs, depth):
+def _parse_loop(label, where, item, known, depth):
     raw = item['loop']
     if not isinstance(raw, dict):
         raise StepError(f'{where}：循环的设置应该是字典')
@@ -231,7 +271,7 @@ def _parse_loop(label, where, item, specs, depth):
     items = item.get('steps')
     if not isinstance(items, list) or not items:
         raise StepError(f'{where}：循环里面没有步骤')
-    steps = tuple(_parse_list(items, specs, f'{label}.', depth + 1))
+    steps = tuple(_parse_list(items, known, f'{label}.', depth + 1))
     return Loop(steps, times=times, hours=hours, until_time=until_time, until=until)
 
 
@@ -265,9 +305,10 @@ def walk(steps):
             yield from walk(s.steps)
 
 
-def _check_letter_facts(steps):
+def _check_letter_facts(steps, presets):
     reads = any(isinstance(s, (Check, Wait)) and (isinstance(s, Check) or s.until) or
-                isinstance(s, Step) and s.task in LETTER_READERS for s in walk(steps))
+                isinstance(s, Step) and s.task in LETTER_READERS or
+                isinstance(s, PresetStep) and presets[s.preset].host in LETTER_READERS for s in walk(steps))
     if reads:
         return
     for s in walk(steps):

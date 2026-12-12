@@ -12,7 +12,8 @@ from src.evidence import Evidence, checkpoint
 from src.routine.game import Game
 from src.routine.preflight import ANTI_CHEAT, Blocked, wait_for_game
 from src.routine.runner import StepFailed, run_steps
-from src.routine.steps import Step, StepError, dump_steps, parse_steps, spec_of
+from src.preset.catalog import presets
+from src.routine.steps import PresetSpec, Step, StepError, dump_steps, parse_steps, spec_of
 from src.tasks.BaseDNATask import BaseDNATask
 
 DEFAULT_STEPS = json.dumps(dump_steps([Step('AutoDailyClaimTask')]), ensure_ascii=False, indent=1)
@@ -52,9 +53,12 @@ class RoutineTask(BaseDNATask):
         except json.JSONDecodeError as e:
             raise Exception(f"步骤不是合法的 JSON：{e}")
         try:
-            return parse_steps(raw, {name: spec_of(t) for name, t in tasks.items()}), tasks
+            return parse_steps(raw, {name: spec_of(t) for name, t in tasks.items()}, self.presets()), tasks
         except StepError as e:
             raise Exception(f"步骤有误：{e}")
+
+    def presets(self):
+        return {name: PresetSpec(name, p.host, p.settings) for name, p in presets().items()}
 
     def run(self):
         steps, tasks = self.steps()
@@ -78,7 +82,7 @@ class RoutineTask(BaseDNATask):
         game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH))
         try:
             results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game,
-                                stops=(TaskDisabledException, FinishedException))
+                                stops=(TaskDisabledException, FinishedException), presets=self.presets())
         except StepFailed as e:
             failed = "；".join(r.line() for r in e.results if not r.ok)
             checkpoint(self, 'end', f"流程没跑完（跑了 {len(e.results)} 步）：{failed}", notify=True)

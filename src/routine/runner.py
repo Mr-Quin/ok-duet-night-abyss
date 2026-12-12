@@ -12,7 +12,8 @@ from dataclasses import dataclass
 
 
 from src.evidence import checkpoint
-from src.routine.steps import BREAK, END, ENDLESS, LETTERS_LEFT, NEXT_ROUND, RESULT, Check, If, Loop, Step, Wait
+from src.routine.steps import (BREAK, END, ENDLESS, LETTERS_LEFT, NEXT_ROUND, RESULT, Check, If, Loop, PresetStep,
+                               Step, Wait)
 
 RAN, SKIPPED, FAILED = '跑了', '跳过', '失败'
 # 委托密函整点轮换，多等一分钟免得赶在换好之前
@@ -58,13 +59,13 @@ class _End(Exception):
     pass
 
 
-def run_steps(routine, steps, tasks, keep_going=False, game=None, clock=time.time, stops=()):
-    """tasks 是 {类名: 任务}，game 管回大世界和看委托密函（见 game.py）。
+def run_steps(routine, steps, tasks, keep_going=False, game=None, clock=time.time, stops=(), presets=None):
+    """tasks 是 {类名: 任务}，presets 是 {预设名: PresetSpec}，game 管回大世界和看委托密函（见 game.py）。
 
     返回每一步的结果；有一步失败就抛 StepFailed，keep_going 时跑完再抛。stops 是表示叫停或提前结束的异常，
     碰到时整个流程停下，不算哪一步失败。
     """
-    run = _Run(routine, tasks, keep_going, game, clock, stops)
+    run = _Run(routine, tasks, keep_going, game, clock, stops, presets or {})
     try:
         run.block(steps, '', None)
     except _End:
@@ -75,8 +76,9 @@ def run_steps(routine, steps, tasks, keep_going=False, game=None, clock=time.tim
 
 
 class _Run:
-    def __init__(self, routine, tasks, keep_going, game, clock, stops):
+    def __init__(self, routine, tasks, keep_going, game, clock, stops, presets):
         self.routine, self.tasks, self.keep_going, self.game, self.clock = routine, tasks, keep_going, game, clock
+        self.presets = presets
         self.stops = tuple(stops)
         self.facts = {}
         self.results = []
@@ -84,7 +86,7 @@ class _Run:
     def block(self, steps, prefix, deadline):
         for n, step in enumerate(steps, 1):
             label = f'{prefix}{n}'
-            if isinstance(step, Step):
+            if isinstance(step, (Step, PresetStep)):
                 self.task(step, label)
             elif isinstance(step, Check):
                 self.attempt(label, '检查委托密函', self.check)
@@ -96,20 +98,26 @@ class _Run:
                 self.decide(step, label)
 
     def task(self, step, label):
-        child = self.tasks[step.task]
+        preset = self.presets[step.preset] if isinstance(step, PresetStep) else None
+        child = self.tasks[preset.host if preset else step.task]
         saved_config, saved_info = child.config, child.info
         # 临时设置只放在这份副本里：ok-script 的 Config 一赋值就写盘
         child.config = dict(saved_config)
+        if preset:
+            child.config.update(preset.settings)
         child.config.update(step.overrides)
         child.info = self.routine.info
         child.evidence = getattr(self.routine, 'evidence', None)
         child.routine_facts = {}
 
         def run():
-            child.run()
+            if preset:
+                child.run_preset(preset.name)
+            else:
+                child.run()
             return child.routine_facts.pop(RESULT, RAN)
         try:
-            self.attempt(label, child.name, run, child)
+            self.attempt(label, preset.name if preset else child.name, run, child)
         finally:
             child.config, child.info = saved_config, saved_info
             child.evidence = None

@@ -14,9 +14,9 @@ from src.device.okscript import OkScriptDevice
 from src.evidence import checkpoint
 from src.nav import CACHE_PATH, Nav, NavError
 from src.nav import text_zh as T
+from src.preset.catalog import presets
 from src.preset.graph import PresetFailed
-from src.preset.nightbook import (ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from,
-                                  preset)
+from src.preset.nightbook import ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, preset
 from src.run.claims import Claimer
 from src.run.loop import RunLoop
 from src.run.observe import Observer
@@ -83,6 +83,9 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         return self._nav
 
     def run(self):
+        self.run_preset(preset().name)
+
+    def run_preset(self, name):
         DNAOneTimeTask.run(self)
         self.move_mouse_to_safe_position(save_current_pos=False)
         self.set_check_monthly_card()
@@ -107,7 +110,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         run = Run(job, self.nav, loop, self.claim, lambda facts: report(self, facts),
                   lambda slug, text: checkpoint(self, slug, text), log=self.log_info, sleep=self.sleep)
         try:
-            preset().run(run, self.config)
+            presets()[name].run(run, self.config)
         except PresetFailed as e:
             raise Exception(str(e))
 
