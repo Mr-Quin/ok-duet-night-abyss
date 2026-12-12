@@ -64,6 +64,24 @@ class TestNames(unittest.TestCase):
         self.assertFalse(same_name('守护野蜂暗箭', '守护野蜂利刃'))
 
 
+class TestBag(unittest.TestCase):
+    # 背包记得上次停在哪个页签，下面那排按钮跟着页签变，标题有时和快捷键 Q 连在一起读出来
+    TABS = {
+        '物品': [('背包Q', 0.09, 0.03), ('稀有度', 0.09, 0.81), ('出售', 0.66, 0.81)],
+        '魔之楔': [('背包Q', 0.09, 0.03), ('类型', 0.08, 0.81), ('萃取', 0.66, 0.81)],
+        '近战武器': [('背包Q', 0.09, 0.03), ('等级', 0.08, 0.81), ('分解', 0.66, 0.81)],
+        '任务物品': [('背包', 0.09, 0.02), ('稀有度', 0.09, 0.81)],
+        '设计稿': [('背包', 0.09, 0.02), ('类型', 0.08, 0.81), ('出售', 0.66, 0.81)],
+    }
+
+    def test_every_tab_reads_as_the_bag(self):
+        atlas = S.load_atlas()
+        for tab, texts in self.TABS.items():
+            with self.subTest(tab=tab):
+                scr = screen(*texts, (tab, 0.2, 0.07), ('ESC 返回', 0.97, 0.97))
+                self.assertEqual(S.classify(scr, atlas), ('menu', {'name': '背包'}))
+
+
 class TestLevelPositions(unittest.TestCase):
 
     def test_misread_label_is_ignored(self):
