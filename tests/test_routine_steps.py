@@ -1,7 +1,8 @@
 # 流程步骤的解析和检查
 import unittest
 
-from src.routine.steps import Step, StepError, TaskSpec, dump_steps, parse_steps, spec_of
+from src.routine.steps import (PresetSpec, PresetStep, Step, StepError, TaskSpec, dump_steps, parse_steps,
+                               spec_of)
 
 SPECS = {
     'AutoDailyClaimTask': TaskSpec('AutoDailyClaimTask', '日常领奖', {'历练': True, '声名': True}),
@@ -12,6 +13,8 @@ SPECS = {
     'AutoFishTask': TaskSpec('AutoFishTask', '自动钓鱼', {}),
     'RoutineTask': TaskSpec('RoutineTask', '流程', {}),
 }
+
+PRESETS = {'刷魔之楔': PresetSpec('刷魔之楔', 'AutoNightbookTask', {'来源': '夜航手册'})}
 
 
 def steps(*items):
@@ -82,6 +85,41 @@ class TestParseSteps(unittest.TestCase):
         self.check_error({'version': 1, 'steps': {}}, '列表')
         self.check_error(steps('AutoDailyClaimTask'), '第 1 步', 'task')
         self.check_error(steps({'task': 'AutoDailyClaimTask', 'overrides': []}), 'overrides')
+
+
+class TestPresetSteps(unittest.TestCase):
+
+    def parse(self, *items):
+        return parse_steps(steps(*items), SPECS, PRESETS)
+
+    def test_a_step_can_name_a_preset_with_its_own_overrides(self):
+        parsed = self.parse({'preset': '刷魔之楔', 'overrides': {'刷几次': 2}})
+        self.assertEqual(parsed, [PresetStep('刷魔之楔', {'刷几次': 2})])
+
+    def test_round_trips_through_dump(self):
+        parsed = [PresetStep('刷魔之楔', {'刷几次': 2}), Step('AutoDailyClaimTask', {})]
+        self.assertEqual(parse_steps(dump_steps(parsed), SPECS, PRESETS), parsed)
+
+    def test_overrides_are_checked_against_the_task_that_runs_the_preset(self):
+        with self.assertRaises(StepError) as ctx:
+            self.parse({'preset': '刷魔之楔', 'overrides': {'每局轮次': 0}})
+        self.assertIn('超出范围', str(ctx.exception))
+
+    def test_unknown_preset(self):
+        with self.assertRaises(StepError) as ctx:
+            self.parse({'preset': '没有这个'})
+        self.assertIn('没有预设', str(ctx.exception))
+
+    def test_a_preset_whose_task_is_missing(self):
+        presets = {'钓鱼': PresetSpec('钓鱼', 'NoSuchTask', {})}
+        with self.assertRaises(StepError) as ctx:
+            parse_steps(steps({'preset': '钓鱼'}), SPECS, presets)
+        self.assertIn('NoSuchTask', str(ctx.exception))
+
+    def test_a_nightbook_preset_reads_letters_for_later_conditions(self):
+        parsed = self.parse({'loop': {'times': 3}, 'steps': [
+            {'preset': '刷魔之楔'}, {'if': [['密函还有', '否']], 'then': '结束循环'}]})
+        self.assertEqual(len(parsed[0].steps), 2)
 
 
 class TestSpecOf(unittest.TestCase):

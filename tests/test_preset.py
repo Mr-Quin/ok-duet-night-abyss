@@ -4,7 +4,8 @@ import unittest
 from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered
 from src.nav import text_zh as T
 from src.preset import nightbook as B
-from src.preset.graph import Preset, PresetError, PresetFailed
+from src.preset import catalog
+from src.preset.graph import Preset, PresetError, PresetFailed, read
 from src.run.loop import GaveUpTooOften, UnsupportedMission
 
 
@@ -64,6 +65,25 @@ class TestGraph(unittest.TestCase):
                     {'start': '完成', 'blocks': {'完成': {'do': 'a'}}}):
             with self.subTest(raw=raw), self.assertRaises(PresetError):
                 Preset(raw, k)
+
+
+class TestCatalog(unittest.TestCase):
+
+    def test_every_preset_file_loads_with_the_blocks_of_its_task(self):
+        found = catalog.presets()
+        self.assertIn('自动夜航手册', found)
+        self.assertEqual(found['自动夜航手册'].host, 'AutoNightbookTask')
+
+    def test_a_preset_can_reuse_another_and_pin_settings(self):
+        base = {'name': '底', 'host': 'H', 'start': 'A', 'settings': {'来源': '夜航手册', '刷几次': 3},
+                'blocks': {'A': {'do': 'a', 'on': {'好了': '完成'}}}}
+        files = {'base.json': base,
+                 'top.json': {'name': '顶', 'base': 'base.json', 'settings': {'等级': 'Lv.65', '刷几次': 1}}}
+        raw = read('top.json', opener=files.__getitem__)
+        self.assertEqual(raw['name'], '顶')
+        self.assertEqual(raw['blocks'], base['blocks'])
+        self.assertEqual(raw['settings'], {'来源': '夜航手册', '等级': 'Lv.65', '刷几次': 1})
+        self.assertNotIn('base', raw)
 
 
 class Loop:
