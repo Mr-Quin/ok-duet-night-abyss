@@ -4,6 +4,7 @@ import json
 import os
 
 from ok import Logger, TaskDisabledException
+from src.routine import entry
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 from src.tasks.BaseCombatTask import BaseCombatTask
 from src.tasks.CommissionsTask import CommissionsTask, Mission
@@ -32,6 +33,7 @@ class AutoEscortTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             "我已阅读注意事项并确认配置": "必须勾选才能执行任务！",
         })
 
+        entry.setup(self, '护送', level=80)
         self.action_timeout = 10
 
         # 在初始化时加载路径数据

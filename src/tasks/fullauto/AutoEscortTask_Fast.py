@@ -3,6 +3,7 @@ import time
 import numpy as np
 
 from ok import Logger, TaskDisabledException
+from src.routine import entry
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 from src.tasks.BaseCombatTask import BaseCombatTask
 from src.tasks.CommissionsTask import CommissionsTask, Mission
@@ -130,6 +131,7 @@ class AutoEscortTask_Fast(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             "options": ["-", "+"],
         }
 
+        entry.setup(self, '护送', level=80)
         self.action_timeout = 10
 
         # 缓存 GenshinInteraction 实例，避免重复创建
