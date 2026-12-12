@@ -161,6 +161,16 @@ class TestNavScreens(TaskTestCase):
         self.assertScreen(NAV + 'start_nightbook_lv30.png', 'start', via=T.TABS[1], mode='扼守/无尽', lv=30,
                           auto_on=True, auto_rounds=1)
 
+    def test_auto_rounds_off_although_the_count_shows(self):
+        self.assertScreen(NAV + 'start_auto_off.jpg', 'start', via=T.TABS[0], mode='扼守/无尽', lv=60,
+                          auto_on=False, auto_rounds=1)
+
+    def test_auto_rounds_on_with_the_buttons_under_the_switch(self):
+        info = self.assertScreen(NAV + 'start_auto_on.png', 'start', via=T.TABS[0], mode='扼守/无尽', lv=60,
+                                 auto_on=True, auto_rounds=1)
+        self.assertAlmostEqual(info['auto_switch'][1], 0.632, delta=0.01)
+        self.assertAlmostEqual(info['auto_buttons_y'], 0.694, delta=0.01)
+
     def test_start_from_commissions_with_tiers(self):
         info = self.assertScreen(NAV + 'start_mission_lv60.png', 'start', via=T.TABS[0], mode='扼守/无尽', lv=60,
                                  auto_on=False)
