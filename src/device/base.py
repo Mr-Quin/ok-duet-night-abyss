@@ -110,9 +110,6 @@ class Device:
     def park(self):
         """把鼠标移到不会悬停到按钮的地方；悬停的页签和行看起来和选中一样。"""
 
-    def activate(self):
-        """把游戏窗口切到前台。"""
-
     def log(self, msg):
         pass
 

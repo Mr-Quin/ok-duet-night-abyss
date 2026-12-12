@@ -3,7 +3,6 @@ import time
 from typing import Callable
 
 from ok import Logger, TaskDisabledException
-from src.routine import entry
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 from src.tasks.BaseCombatTask import BaseCombatTask
 from src.tasks.CommissionsTask import CommissionsTask, Mission, QuickAssistTask, _default_movement
@@ -22,7 +21,6 @@ class AutoDefence(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.group_icon = FluentIcon.VIEW
 
         self.setup_commission_config()
-        entry.setup(self, '扼守/无尽')
         self.setup_mission_start_config()
         self.setup_combat_detection_config()
 
