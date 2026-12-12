@@ -5,34 +5,24 @@
 
 界面导航读的是简体中文界面上的文字，所以这个任务只支持简体中文客户端。
 """
-import time
-
 from ok import TaskDisabledException
 from qfluentwidgets import FluentIcon
 
-from src.evidence import checkpoint
 from src.device.okscript import OkScriptDevice
-from src.nav import CACHE_PATH, Letter, Mission, Nav, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered, World
-from src.nav import screens as S
-from src.run.claims import Claimer
+from src.evidence import checkpoint
+from src.nav import CACHE_PATH, Nav, NavError
 from src.nav import text_zh as T
-from src.routine.steps import ENDLESS, LETTERS_LEFT, RESULT
-from src.run.loop import Job, JobStopped, RunLoop, UnsupportedMission
+from src.preset.graph import PresetFailed
+from src.preset.nightbook import (ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from,
+                                  preset)
+from src.run.claims import Claimer
+from src.run.loop import RunLoop
 from src.tasks.BaseCombatTask import BaseCombatTask
 from src.tasks.CommissionsTask import CommissionsTask
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 
-SOURCES = ["夜航手册", "委托 扼守", "委托密函"]
-BOOK_LEVELS = S.LEVELS
-COMMISSION_LEVELS = [40, 50, 60, 70, 80]
-MODE = '扼守/无尽'
-ANY_COLUMN = '任意'
 # 不含声名：惠赠会交出需求物品，交给日常领奖任务
 CLAIM_PAGES = ('历练', '协会', '吟游诗集')
-LETTER_MODES = {'任意': T.ENDLESS, '扼守': MODE, '探险': '探险/无尽'}
-# 委托密函整点轮换，多等一分钟免得赶在换好之前
-LETTER_ROTATION = 3600
-ROTATION_GRACE = 60
 
 
 class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
@@ -94,38 +84,17 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.move_mouse_to_safe_position(save_current_pos=False)
         self.set_check_monthly_card()
         self.load_char()
-        job = self.job()
-        self.log_info(f"导航到{self.describe(job.target)}")
+        job = job_from(self.config)
+        self.log_info(f"导航到{describe(job.target)}")
+        run = Run(job, self.nav,
+                  lambda job, between_runs: RunLoop(self, self.nav, job, between_runs=between_runs,
+                                                    stops=(TaskDisabledException,)),
+                  self.claim, lambda facts: report(self, facts), lambda slug, text: checkpoint(self, slug, text),
+                  log=self.log_info, sleep=self.sleep)
         try:
-            claim = self.claim if self.config.get("打完领奖", True) else None
-            until_offered(self, lambda: RunLoop(self, self.nav, job, between_runs=claim,
-                                                stops=(TaskDisabledException,)).run())
-            if isinstance(job.target, Letter):
-                report(self, {ENDLESS: '是', LETTERS_LEFT: '是'})
-            if claim:
-                claim()
-        except NoSuchEntry as e:
-            raise Exception(f"夜航手册 Lv.{e.level} 现在只有 {len(e.names)} 行，选的是第 {job.target.row + 1} 行")
-        except (NoLetters, NotOffered) as e:
-            if isinstance(e, NoLetters):
-                why = f"委托密函 {e}"
-                seen = {LETTERS_LEFT: '否'}
-            else:
-                why = f"委托密函 {e.column or ANY_COLUMN} 栏现在没有{self.letter_name(e.mode)}（有 {e.offered}），密函每小时轮换，过会儿再试"
-                seen = {LETTERS_LEFT: '是' if e.offered else '否'}
-                if e.mode == T.ENDLESS and e.column is None:
-                    seen[ENDLESS] = '否'
-            report(self, seen)
-            if not self.config.get("没有密函就跳过"):
-                raise Exception(why)
-            report(self, {RESULT: '跳过'})
-            checkpoint(self, 'letters-skipped', f"{why}，跳过")
-        except UnsupportedMission as e:
-            raise Exception(f"{self.describe(job.target)}是「{e.mode}」，现在只支持扼守、驱离、驱逐、避险和探险")
-        except JobStopped as e:
-            raise Exception(f"{self.describe(job.target)}{e}")
-        except NavError as e:
-            raise Exception(f"自动导航失败：{e}")
+            preset().run(run, self.config)
+        except PresetFailed as e:
+            raise Exception(str(e))
 
     def claim(self):
         try:
@@ -133,50 +102,8 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         except NavError as e:
             self.log_info(f"领奖没成功（{e}），接着刷")
 
-    def job(self):
-        level = int(str(self.config.get("等级", BOOK_LEVELS[1])).replace("Lv.", ""))
-        rounds = min(100, max(1, int(self.config.get("每局轮次", 3) or 1)))
-        runs = int(self.config.get("刷几次", 0) or 0)
-        if self.config.get("来源") == SOURCES[1]:
-            target = Mission(MODE, lv=level)
-        elif self.config.get("来源") == SOURCES[2]:
-            mode = LETTER_MODES.get(self.config.get("密函委托"), T.ENDLESS)
-            column = self.config.get("密函", T.LETTER_COLUMNS[0])
-            target = Letter(mode, column=None if column == ANY_COLUMN else column)
-        else:
-            target = Nightbook(level, max(1, int(self.config.get("第几个", 1) or 1)) - 1)
-        return Job(target, rounds=rounds, runs=runs)
-
-    @staticmethod
-    def describe(target):
-        if isinstance(target, Nightbook):
-            return f"夜航手册 Lv.{target.level} 第 {target.row + 1} 行"
-        if isinstance(target, Letter):
-            return f"委托密函 {target.column or ANY_COLUMN} 栏的{AutoNightbookTask.letter_name(target.mode)}"
-        return f"委托 {target.mode} Lv.{target.lv}"
-
-    @staticmethod
-    def letter_name(mode):
-        return "无尽委托" if mode == T.ENDLESS else mode
-
 
 def report(task, facts):
     """在流程里跑时，把看到的告诉流程。"""
     if isinstance(getattr(task, 'routine_facts', None), dict):
         task.routine_facts.update(facts)
-
-
-def until_offered(task, run, clock=time.time):
-    deadline = clock() + 3600 * int(task.config.get("等委托最多几小时", 0) or 0)
-    while True:
-        try:
-            return run()
-        except NotOffered as e:
-            wait = LETTER_ROTATION - clock() % LETTER_ROTATION + ROTATION_GRACE
-            # 没有一栏还有密函时，轮换了也进不去
-            if not e.offered or clock() + wait > deadline:
-                raise
-            checkpoint(task, 'letters-wait', f"委托密函现在没有{AutoNightbookTask.letter_name(e.mode)}（有 {e.offered}），"
-                                             f"等 {round(wait / 60)} 分钟轮换后再看")
-            task.nav.go(World())
-            task.sleep(wait)
