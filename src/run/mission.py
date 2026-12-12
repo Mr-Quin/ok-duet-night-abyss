@@ -9,6 +9,8 @@ import re
 import time
 
 from src.device.base import Screen
+from src.nav import screens as S
+from src.nav import text_zh as T
 from src.dna_ui.Defs import COORD, DISCRIMINATORS, REF_HEIGHT, REF_WIDTH, REWARD_COUNT_BOX, REWARD_SELECTED_BOX, Ui
 from src.run.observe import in_team
 
@@ -31,6 +33,13 @@ ACTION_TIMEOUT = 15
 USER_WAIT = 300
 CHECK_EVERY = 0.2
 RESULT_TITLE = (0.03, 0.6, 0.16, 0.67)
+
+# 设置里的页签只有图标，选中的那个下面才写着名字；「其他」是最后一个
+SETTINGS = '设置'
+OTHER_TAB = (0.351, 0.028)
+OTHER_TAB_NAME = ('其他', (0.3, 0.05, 0.4, 0.1))
+RESET_BUTTON = '复位角色'
+RESET_ASK = '尝试重置角色位置'
 
 
 class MissionStuck(Exception):
@@ -253,3 +262,62 @@ class MissionControl:
 
     def close_menu(self):
         self.dev.key('esc')
+
+    # ---- 局内菜单 ----
+
+    def menu(self):
+        """局内菜单开着时返回它上面的按钮（见 nav 的 dungeon_menu），没开时为 None。"""
+        hit = S.detect_dungeon_menu(self.dev.read(), None)
+        return hit[1] if hit else None
+
+    def open_menu(self):
+        # 刚按过 Esc 时菜单还在淡入，按得太勤会把刚打开的菜单又关掉
+        found = {}
+
+        def look():
+            found['menu'] = self.menu()
+            return found['menu'] is not None
+
+        def press():
+            self.dev.key('esc')
+            self.until(look, timeout=2)
+        self.must(look, '打不开局内菜单', act=press)
+        return found['menu']
+
+    def reset_position(self):
+        """局内菜单 → 设置 → 其他 → 复位角色 → 确定，回到局内。回不到局内时返回 False。"""
+        menu = self.open_menu()
+        if menu['settings'] is None:
+            raise MissionStuck('局内菜单上没认出设置')
+        self.dev.click(menu['settings']['x'], menu['settings']['y'])
+        self.must(lambda: self.dev.read().first(SETTINGS, (0, 0, 0.15, 0.06), exact=True), '设置没有打开')
+        name, region = OTHER_TAB_NAME
+        self.must(lambda: self.dev.read().first(name, region, exact=True), '切不到「其他」页签',
+                  act=lambda: (self.dev.click(*OTHER_TAB), self.dev.sleep(0.5)))
+        button = self.dev.read().first(RESET_BUTTON)
+        if button is None:
+            raise MissionStuck('「其他」里没有复位角色')
+        self.must(lambda: self.dev.read().first(RESET_ASK), '复位角色没有弹出确认',
+                  act=lambda: self.dev.click(button['x'], button['y']))
+        self.must(lambda: not self.dev.read().first(RESET_ASK), '复位确认点不动',
+                  act=self.press_confirm)
+        return self.until(self.in_run, timeout=10)
+
+    def press_confirm(self):
+        hits = self.dev.read().find(T.CONFIRM)
+        if hits:
+            self.dev.click(hits[-1]['x'], hits[-1]['y'])
+
+    def give_up(self):
+        """局内菜单里放弃挑战，再确认结束。之后回到哪个界面由调用方去等。"""
+        menu = self.open_menu()
+        self.dev.click(menu['give_up']['x'], menu['give_up']['y'])
+        confirm = {}
+
+        def asked():
+            hit = S.detect_exit_confirm(self.dev.read(), None)
+            confirm['item'] = hit[1]['confirm'] if hit else None
+            return confirm['item'] is not None
+        self.must(asked, '放弃挑战后没有弹出确认')
+        self.must(lambda: S.detect_exit_confirm(self.dev.read(), None) is None, '确认结束点不动',
+                  act=lambda: confirm['item'] and self.dev.click(confirm['item']['x'], confirm['item']['y']))

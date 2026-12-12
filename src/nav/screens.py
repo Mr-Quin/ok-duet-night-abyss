@@ -268,6 +268,7 @@ def detect_dungeon_menu(scr, atlas):
     if scr.find(T.GIVE_UP) and scr.find(T.RESUME):
         # 局内菜单会列出本局已获得的奖励，什么都没拿到时显示「无奖励」
         return 'dungeon_menu', {'resume': scr.find(T.RESUME)[0], 'give_up': scr.find(T.GIVE_UP)[0],
+                                'settings': scr.first(T.SETTINGS, (0, 0.9, 1, 1), exact=True),
                                 'nothing_earned': bool(scr.find(T.NO_REWARD))}
 
 
