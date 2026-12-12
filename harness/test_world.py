@@ -95,8 +95,8 @@ class TestRecordedWorld(unittest.TestCase):
 
 # numbers the game shows to everyone: reward amounts, forge costs, maze progress
 PUBLIC_NUMBERS = {'30000', '0/36000', '280000'}
-# OCR now and then reads the nightbook's +300% drop bonus with a digit for the percent sign
-DROP_BONUS = re.compile(r'\+300\d')
+# OCR now and then reads the nightbook's +300% drop bonus with digits for the percent sign
+DROP_BONUS = re.compile(r'\+300\d{1,2}')
 
 
 def saved_images():
