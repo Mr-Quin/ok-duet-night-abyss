@@ -11,7 +11,6 @@ ADAPTERS = {'src/device/okscript.py'}
 # 还没搬完的依赖。搬走一项就从这里删掉一项；不在这里的新依赖会让测试失败
 DEBT = {
     ('src/run/loop.py', 'ok'),
-    ('src/run/loop.py', 'src.tasks.CommissionsTask'),
     ('src/routine/runner.py', 'ok.task.exceptions'),
     ('src/routine/editor_dialog.py', 'ok.ui.qt.tasks.ConfigItemFactory'),
 }
