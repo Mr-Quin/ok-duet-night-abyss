@@ -4,7 +4,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OURS = ('src/device', 'src/nav', 'src/run', 'src/routine', 'src/walk')
+OURS = ('src/device', 'src/nav', 'src/preset', 'src/routine', 'src/run', 'src/walk')
 FORBIDDEN = ('ok', 'src.tasks')
 ADAPTERS = {'src/device/okscript.py'}
 
