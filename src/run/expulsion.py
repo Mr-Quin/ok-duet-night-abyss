@@ -16,9 +16,10 @@ class Expulsion:
     # 每轮打完都出一次结算界面，不弹轮次弹窗
     result_each_round = True
 
-    def __init__(self, task, mission, clock=time.time):
+    def __init__(self, task, mission, skills, clock=time.time):
         self.task = task
         self.mission = mission
+        self.skills = skills
         self.clock = clock
         self.restart_timer()
 
@@ -28,7 +29,7 @@ class Expulsion:
 
     def begin(self):
         task = self.task
-        task.skill_tick.reset()
+        self.skills.reset()
         # 刚进局内的一两秒里按 ESC 不出菜单，「开局重置角色位置」会因为找不到菜单报错
         task.sleep(2)
         if not task.apply_afk_mode():
@@ -59,7 +60,7 @@ class Expulsion:
             task.log_info(f"进度停在 {self.progress} 不动，放弃这一局")
             self.mission.give_up()
             return False
-        task.skill_tick()
+        self.skills.tick()
         return True
 
     def read_progress(self):

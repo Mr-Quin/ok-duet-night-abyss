@@ -18,9 +18,10 @@ class Defence:
     names = ('扼守',)
     result_each_round = False
 
-    def __init__(self, task, mission, clock=time.time):
+    def __init__(self, task, mission, skills, clock=time.time):
         self.task = task
         self.mission = mission
+        self.skills = skills
         self.clock = clock
         self.waves = Waves(mission.dev, clock, log=task.log_info)
         self.maps = MapLibrary()
@@ -31,7 +32,7 @@ class Defence:
         """一局开始：走到防守点。返回 False 表示没走到、已经放弃了这一局。"""
         task = self.task
         self.waves.reset()
-        task.skill_tick.reset()
+        self.skills.reset()
         # 刚进局内时小地图和目标标记还没画出来，按 ESC 也不出菜单
         task.sleep(2)
         if not self.walk():
@@ -56,12 +57,13 @@ class Defence:
         if wave != self.wave:
             self.wave, self.wave_since = wave, self.clock()
         # 读不出波次时也要计时，不然一直读不出就永远不会超时
-        if task.combat_detection_enabled() and self.clock() - self.wave_since >= task.config.get("超时时间", 120):
+        detect = task.config.get("战斗侦测", True)
+        if detect and self.clock() - self.wave_since >= task.config.get("超时时间", 120):
             task.log_info("波次超时，放弃这一局")
             self.mission.give_up()
             return False
-        if task.skills_ready(in_combat):
-            task.skill_tick()
+        if self.skills.ready(in_combat, detect):
+            self.skills.tick()
         return True
 
     def wave_started(self, timeout=3, quiet=False):

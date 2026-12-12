@@ -34,7 +34,7 @@ class Exploration(Expulsion):
 
     def begin(self):
         task = self.task
-        task.skill_tick.reset()
+        self.skills.reset()
         task.sleep(2)
         if self.shows(PROGRESS_BOX, SERUM):
             # 装置已经操作过（比如接手一局打到一半的），直接打怪攒血清
