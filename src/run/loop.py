@@ -15,6 +15,7 @@ from src.run.defence import Defence
 from src.run.expulsion import Expulsion
 from src.run.exploration import Exploration
 from src.run.mission import MissionControl
+from src.run.skills import Skills
 
 BEHAVIOURS = (Defence, Exploration, Expulsion)
 # 认不出的画面（加载、菜单、别的弹窗）停留这么久就交给导航重新进关卡
@@ -63,10 +64,11 @@ class Job:
 
 class RunLoop:
     def __init__(self, task, nav, job, observer=None, clock=time.time, behaviours=BEHAVIOURS, between_runs=None,
-                 mission=None):
+                 mission=None, skills=None):
         """between_runs：一局打完后调用（最多每 CLAIM_EVERY 秒一次），可以随意导航，之后重新进关卡。
 
-        mission 管开局、弹窗和撤离的按钮（见 mission.py），不给时用任务的「全局任务设定」。
+        mission 管开局、弹窗和撤离的按钮（见 mission.py），skills 按技能槽放技能（见 skills.py），
+        不给时用任务的「全局任务设定」和「全局技能设定」。
         """
         self.task, self.nav, self.job = task, nav, job
         self.between_runs = between_runs
@@ -74,6 +76,9 @@ class RunLoop:
         self.behaviours = behaviours
         self.observer = observer or O.Observer(OkScriptDevice(task))
         self.mission = mission or MissionControl(self.observer.dev, task.commission_config, log=task.log_info)
+        self.skills = skills or Skills(self.observer.dev, task.commission_skill_config,
+                                       {'combat': task.get_combat_key(), 'ultimate': task.get_ultimate_key(),
+                                        'geniemon': task.get_geniemon_key()}, clock)
         self.clock = clock
         self.behaviour = None
         self.mode = ''
@@ -96,7 +101,7 @@ class RunLoop:
         if kind is None:
             raise UnsupportedMission(self.mode)
         if type(self.behaviour) is not kind:
-            self.behaviour = kind(self.task, self.mission)
+            self.behaviour = kind(self.task, self.mission, self.skills)
         self.hands_off = self.job.rounds > 1
         # 游戏的自动轮次 N 表示打完第一轮后再自动打 N 轮，0 就是关掉
         self.nav.set_auto_rounds(self.job.rounds - 1)

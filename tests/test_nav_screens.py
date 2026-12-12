@@ -254,7 +254,7 @@ class TestNavScreens(TaskTestCase):
         self.assertScreen(LETTER + 'letter_popup.png', 'letter_popup', before_run=True)
 
     def test_exploration_device_prompts(self):
-        explore = X.Exploration(self.task, None)
+        explore = X.Exploration(self.task, None, None)
         for image, region, text in (('explore_prompt.png', X.PROMPT_BOX, X.PROMPT),
                                     ('explore_quick_solve.png', X.QUICK_SOLVE_BOX, X.QUICK_SOLVE),
                                     ('explore_solved.png', X.SOLVED_BOX, X.SOLVED)):
