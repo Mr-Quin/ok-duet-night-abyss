@@ -52,6 +52,11 @@ class TestParseSteps(unittest.TestCase):
     def test_task_not_on_allowlist(self):
         self.check_error(steps({'task': 'AutoFishTask'}), '自动钓鱼', '不能放进流程')
 
+    def test_a_task_that_says_it_fits_a_routine_is_allowed(self):
+        specs = dict(SPECS, RecordWorldTask=TaskSpec('RecordWorldTask', '录制导航', {'目标数': 60}, in_routine=True))
+        parsed = parse_steps(steps({'task': 'RecordWorldTask', 'overrides': {'目标数': 40}}), specs)
+        self.assertEqual(parsed[0].task, 'RecordWorldTask')
+
     def test_routine_inside_routine(self):
         self.check_error(steps({'task': 'AutoDailyClaimTask'}, {'task': 'RoutineTask'}), '第 2 步', '不能放进流程')
 
