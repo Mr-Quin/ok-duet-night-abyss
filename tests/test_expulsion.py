@@ -5,13 +5,18 @@ from src.run import expulsion as E
 
 
 class FakeTask:
-    """同时代替任务和 MissionControl。"""
+    """同时代替任务、MissionControl 和 Skills。"""
 
     def __init__(self, readings):
         self.readings = list(readings)
         self.config = {"超时时间": 60}
         self.gave_up = False
-        self.skill_tick = type('Tick', (), {'reset': lambda s: None, '__call__': lambda s: None})()
+
+    def reset(self):
+        pass
+
+    def tick(self):
+        pass
 
     def box_of_screen(self, *args, **kwargs):
         return None
@@ -33,7 +38,7 @@ class TestExpulsionStart(unittest.TestCase):
         task = FakeTask([''])
         task.sleep = lambda seconds: None
         task.apply_afk_mode = lambda: False
-        self.assertFalse(E.Expulsion(task, task).begin())
+        self.assertFalse(E.Expulsion(task, task, task).begin())
         self.assertTrue(task.gave_up)
 
 
@@ -44,7 +49,7 @@ class TestExpulsionTimeout(unittest.TestCase):
 
     def play(self, readings, seconds):
         task = FakeTask(readings)
-        behaviour = E.Expulsion(task, task, clock=lambda: self.now[0])
+        behaviour = E.Expulsion(task, task, task, clock=lambda: self.now[0])
         behaviour.since = self.now[0]
         alive = True
         for _ in range(seconds // E.PROGRESS_EVERY):
@@ -72,7 +77,7 @@ class TestExpulsionTimeout(unittest.TestCase):
 
     def test_a_new_auto_round_restarts_the_timer(self):
         task = FakeTask([''])
-        behaviour = E.Expulsion(task, task, clock=lambda: self.now[0])
+        behaviour = E.Expulsion(task, task, task, clock=lambda: self.now[0])
         behaviour.since = self.now[0]
         for step in range(100 // E.PROGRESS_EVERY):
             self.now[0] += E.PROGRESS_EVERY
