@@ -44,8 +44,6 @@ class SimGame:
         self.calls = []
         self.log = []
         self.evidence = Evidence()
-        self.mission_status = None
-        self.current_round = 0
 
     # ---- 游戏自己的时钟 ----
 
@@ -88,7 +86,7 @@ class SimGame:
         return {'in_run': O.IN_RUN, 'round_dialog': O.ROUND_DIALOG, 'manual': O.MANUAL, 'result': O.RESULT,
                 'start': O.START}.get(self.phase, O.OTHER)
 
-    # ---- 任务 ----
+    # ---- 任务和开局、弹窗那些按钮 ----
 
     def log_info(self, msg, **kw):
         self.log.append(msg)
@@ -96,11 +94,14 @@ class SimGame:
     def info_set(self, key, value):
         pass
 
-    def result_lost(self):
+    def lost(self):
         return False
 
     def send_key(self, key):
         self.calls.append(('key', key))
+
+    def close_menu(self):
+        self.send_key('esc')
 
     def wait_until(self, condition, time_out=0, raise_if_not_found=False, post_action=None):
         end = self.now + time_out
@@ -110,20 +111,20 @@ class SimGame:
             (post_action or (lambda: self.sleep(0.5)))()
         return True
 
-    def start_mission(self):
-        self.calls.append('start_mission')
+    def start(self):
+        self.calls.append('start')
         if self.phase in ('start', 'result'):
             self.auto_left = self.auto
             self.rounds_played = 0
             self.go_to('manual')
 
-    def choose_drop_rate(self):
-        self.calls.append(('manual', self.mission_status))
+    def drop_rate(self, between_rounds=False, round_now=0):
+        self.calls.append(('manual', between_rounds))
         if self.phase == 'manual' and self.until is None:
             self.go_to('other', LOADING, self.round_starts)
 
-    def quit_mission(self):
-        self.calls.append('quit_mission')
+    def retreat(self):
+        self.calls.append('retreat')
         if self.phase != 'round_dialog':
             return
         if self.ignore_quits:
