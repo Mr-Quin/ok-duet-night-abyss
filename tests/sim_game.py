@@ -136,7 +136,7 @@ class SimGame:
 
     def go(self, target):
         self.calls.append(('go', target))
-        self.go_to('start' if target == 'target' else 'world')
+        self.go_to('world' if type(target).__name__ == 'World' else 'start')
 
     def where(self):
         return SimpleNamespace(screen=self.phase, info={'mode': self.mode}, in_run=self.phase == 'in_run')
