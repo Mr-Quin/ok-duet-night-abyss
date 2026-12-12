@@ -9,7 +9,7 @@ from tests.sim_game import Fighter, SimGame
 def play(job, **faults):
     game = SimGame(**faults)
     loop = L.RunLoop(game, game, job, observer=O.Observer(game, game.look), clock=lambda: game.now,
-                     behaviours=(Fighter,), mission=game, skills=game)
+                     behaviours=(Fighter,), mission=game, skills=game, keys={})
     loop.run()
     return game, loop
 

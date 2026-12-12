@@ -2,9 +2,6 @@
 
 装置只在开局时操作一次；之后每一轮之间只有轮次弹窗和选密函，开着自动轮次时游戏自己处理。
 """
-import re
-
-from src.device.okscript import OkScriptDevice
 from src.run.expulsion import PROGRESS_BOX, Expulsion
 from src.walk.marker_walk import STEER, MarkerWalk
 
@@ -33,63 +30,58 @@ class Exploration(Expulsion):
     result_each_round = False
 
     def begin(self):
-        task = self.task
-        self.skills.reset()
-        task.sleep(2)
+        kit = self.kit
+        kit.skills.reset()
+        kit.dev.sleep(2)
         if self.shows(PROGRESS_BOX, SERUM):
             # 装置已经操作过（比如接手一局打到一半的），直接打怪攒血清
-            task.log_info("装置已经打开，接着攒血清")
+            kit.log("装置已经打开，接着攒血清")
             self.restart_timer()
             return True
         walker = self.walker()
         seen = walker.wait_for_marker(timeout=10)
         if seen is None:
-            task.log_info("没找到装置的标记，放弃这一局")
-            self.mission.give_up()
+            kit.log("没找到装置的标记，放弃这一局")
+            kit.mission.give_up()
             return False
         walker.run(seen, arrive=ARRIVE_METRES)
         if not self.operate(walker):
-            task.log_info("没能操作装置，放弃这一局")
-            task.screenshot("explore_operate_failed")
-            self.mission.give_up()
+            kit.log("没能操作装置，放弃这一局")
+            kit.dev.snapshot("explore_operate_failed")
+            kit.mission.give_up()
             return False
         self.restart_timer()
         return True
 
     def walker(self):
-        return MarkerWalk(OkScriptDevice(self.task), self.task.get_dodge_key(), self.clock)
+        return MarkerWalk(self.kit.dev, self.kit.keys['dodge'], self.clock)
 
     def operate(self, walker):
-        task = self.task
+        kit, dev = self.kit, self.kit.dev
         for _ in range(NUDGES):
             if self.shows(PROMPT_BOX, PROMPT, unless=NOT_PROMPT):
                 break
             # 走到时装置常在身侧，直接往前挪会顶着旁边的东西；先把标记转到正前方
-            seen = walker.find(task.next_frame())
+            seen = walker.find(dev.frame())
             if seen and abs(seen[0]) > STEER:
                 walker.face(seen[0])
-                task.sleep(0.2)
+                dev.sleep(0.2)
                 if abs(seen[0]) > TURN_ONLY:
                     continue
             far = seen and seen[1] is not None and seen[1] > FAR_METRES
-            task.send_key('w', down_time=0.8 if far else 0.25)
-            task.sleep(0.3)
+            dev.key('w', hold=0.8 if far else 0.25)
+            dev.sleep(0.3)
         else:
             return False
-        task.log_info("操作装置")
-        if not task.wait_until(lambda: self.shows(QUICK_SOLVE_BOX, QUICK_SOLVE), time_out=6,
-                               post_action=lambda: self.press(task.get_interact_key()), raise_if_not_found=False):
+        kit.log("操作装置")
+        if not kit.until(lambda: self.shows(QUICK_SOLVE_BOX, QUICK_SOLVE), 6,
+                         act=lambda: self.press(kit.keys['interact'])):
             return False
-        task.log_info("快速破解")
-        return bool(task.wait_until(lambda: self.shows(SOLVED_BOX, SOLVED) or not self.shows(QUICK_SOLVE_BOX, QUICK_SOLVE),
-                                    time_out=6, post_action=lambda: self.press('f'), raise_if_not_found=False))
+        kit.log("快速破解")
+        return kit.until(lambda: self.shows(SOLVED_BOX, SOLVED) or not self.shows(QUICK_SOLVE_BOX, QUICK_SOLVE), 6,
+                         act=lambda: self.press('f'))
 
     def press(self, key):
-        # wait_until 每读一帧就调一次 post_action，按完要等界面反应
-        self.task.send_key(key)
-        self.task.sleep(1)
-
-    def shows(self, region, text, unless=None):
-        box = self.task.box_of_screen(*region, name='explore_' + text)
-        return any(text in t.name and not (unless and unless in t.name)
-                   for t in self.task.ocr(box=box, match=re.compile(re.escape(text))))
+        self.kit.dev.key(key)
+        # 按完要等界面反应
+        self.kit.dev.sleep(1)

@@ -10,6 +10,7 @@ from src.nav import text_zh as T
 from src.device.okscript import OkScriptDevice
 from src.run import exploration as X
 from src.run import observe as O
+from src.run.kit import Kit
 from src.tasks.AutoDefence import AutoDefence
 from src.walk.marker_walk import MarkerWalk
 
@@ -254,7 +255,7 @@ class TestNavScreens(TaskTestCase):
         self.assertScreen(LETTER + 'letter_popup.png', 'letter_popup', before_run=True)
 
     def test_exploration_device_prompts(self):
-        explore = X.Exploration(self.task, None, None)
+        explore = X.Exploration(Kit(OkScriptDevice(self.task), None, None, {}))
         for image, region, text in (('explore_prompt.png', X.PROMPT_BOX, X.PROMPT),
                                     ('explore_quick_solve.png', X.QUICK_SOLVE_BOX, X.QUICK_SOLVE),
                                     ('explore_solved.png', X.SOLVED_BOX, X.SOLVED)):

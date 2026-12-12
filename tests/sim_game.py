@@ -155,7 +155,7 @@ class Fighter:
     names = ('扼守', '驱离', '探险')
     result_each_round = False
 
-    def __init__(self, task, mission, skills):
+    def __init__(self, kit):
         pass
 
     def begin(self):
