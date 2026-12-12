@@ -3,7 +3,6 @@ import time
 import random
 
 from ok import Logger, TaskDisabledException
-from src.routine import entry
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
 from src.tasks.BaseCombatTask import BaseCombatTask
 from src.tasks.CommissionsTask import CommissionsTask, Mission
@@ -22,7 +21,6 @@ class AutoExpulsion(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.group_icon = FluentIcon.CAFE
 
         self.setup_commission_config()
-        entry.setup(self, '驱离')
         self.setup_mission_start_config()
         keys_to_remove = ["轮次"]
         for key in keys_to_remove:

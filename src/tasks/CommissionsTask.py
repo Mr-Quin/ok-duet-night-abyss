@@ -22,7 +22,6 @@ from src.tasks.config.CommissionConfig import (
     LETTER_REWARD_WAIT_USER,
 )
 from src.tasks.config.CommissionSkillConfig import CommissionSkillConfig
-from src.routine.runner import before_start
 
 # 「自动前进到开战」的最长时间（秒）：走这么久还没进战斗就放弃重开
 AUTO_ADVANCE_TIME_OUT = 20
@@ -329,14 +328,10 @@ class CommissionsTask(BaseDNATask):
 
         while time.time() < deadline:
             if self.find_start_interface():
-                if not clicked:
-                    before_start()
                 self.click_ui_coord(COORD.START_SCREEN_BTN, name="start_mission",
                                     after_sleep=0.2, use_safe_move=True, safe_move_box=box)
                 clicked = True
             elif self.find_result_again_btn():
-                if not clicked:
-                    before_start()
                 self.click_ui_coord(COORD.RESULT_AGAIN, name="start_mission_again",
                                     after_sleep=0.2, use_safe_move=True, safe_move_box=box)
                 clicked = True

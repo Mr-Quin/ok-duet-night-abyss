@@ -2,7 +2,6 @@ from ok import Logger, TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.dna_ui.Defs import REF_WIDTH, REF_HEIGHT
-from src.routine import entry
 from src.tasks.AutoExploration import AutoExploration
 from src.tasks.CommissionsTask import CommissionsTask, QuickAssistTask
 from src.tasks.DNAOneTimeTask import DNAOneTimeTask
@@ -41,7 +40,6 @@ class AutoExploration_Fast(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             '地图选择': '选择要自动执行的地图类型',
         })
         self.setup_commission_config()
-        entry.setup(self, '探险/无尽')
         
         # 设置地图选择为下拉选择
         self.config_type["地图选择"] = {
