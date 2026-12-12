@@ -270,7 +270,7 @@ class RoutineEditor(MessageBoxBase):
     def __init__(self, routine, parent):
         super().__init__(parent)
         self.routine = routine
-        self.tasks = {type(t).__name__: t for t in routine.executor.onetime_tasks if type(t).__name__ in ALLOWED}
+        self.tasks = {type(t).__name__: t for t in routine.executor.onetime_tasks if type(t).__name__ in ALLOWED or getattr(t, 'in_routine', False)}
         self.nodes = []
         self.flat = []
         self.form = None

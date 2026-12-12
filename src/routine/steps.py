@@ -49,10 +49,13 @@ class TaskSpec:
     title: str
     defaults: dict
     types: dict = field(default_factory=dict)
+    # 任务自己声明能放进流程，不用写进 ALLOWED
+    in_routine: bool = False
 
 
 def spec_of(task):
-    return TaskSpec(type(task).__name__, task.name, dict(task.default_config), dict(task.config_type or {}))
+    return TaskSpec(type(task).__name__, task.name, dict(task.default_config), dict(task.config_type or {}),
+                    getattr(task, 'in_routine', False))
 
 
 @dataclass(frozen=True)
@@ -182,7 +185,7 @@ def _parse_step(where, item, specs):
     spec = specs.get(name)
     if spec is None:
         raise StepError(f'{where}：没有任务 {name}')
-    if name not in ALLOWED:
+    if name not in ALLOWED and not spec.in_routine:
         raise StepError(f'{where}：{spec.title} 还不能放进流程')
     overrides = item.get('overrides')
     if overrides is None:

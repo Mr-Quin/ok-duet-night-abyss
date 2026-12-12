@@ -23,6 +23,7 @@ class RecordWorldTask(BaseDNATask):
         self.description = "随机走一串界面，把看到的界面和点击录下来，给离线的导航测试用"
         self.group_name = "开发"
         self.group_icon = FluentIcon.DEVELOPER_TOOLS
+        self.in_routine = True
         self.default_config.update({
             "目标数": 60,
             "随机种子": 7,
