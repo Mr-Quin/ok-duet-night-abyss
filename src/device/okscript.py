@@ -31,6 +31,12 @@ class OkScriptDevice(Device):
     def park(self):
         self.task.move_relative(*PARK)
 
+    def activate(self):
+        interaction = self.task.executor.interaction
+        if hasattr(interaction, 'activate'):
+            interaction.activate()
+            self.task.sleep(0.5)
+
     def key(self, name, hold=None):
         if hold is None:
             self.task.send_key(name)

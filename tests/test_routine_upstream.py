@@ -127,10 +127,19 @@ class TestUpstreamStep(unittest.TestCase):
         before_start()
 
 
+class FakeDevice:
+    def __init__(self, calls):
+        self.calls = calls
+
+    def activate(self):
+        self.calls.append(('activate',))
+
+
 class FakeNav:
     def __init__(self, auto_error=False):
         self.calls = []
         self.auto_error = auto_error
+        self.b = FakeDevice(self.calls)
 
     def go(self, target):
         self.calls.append(('go', target))
@@ -143,15 +152,24 @@ class FakeNav:
 
 class TestGameEnter(unittest.TestCase):
 
-    def test_goes_to_the_start_screen_and_turns_auto_rounds_off(self):
+    def test_brings_the_game_forward_then_goes_to_the_start_screen_and_turns_auto_rounds_off(self):
         nav = FakeNav()
         Game(lambda: nav).enter(Mission('驱离', lv=60))
-        self.assertEqual(nav.calls, [('go', Mission('驱离', lv=60)), ('auto', 0)])
+        self.assertEqual(nav.calls, [('activate',), ('go', Mission('驱离', lv=60)), ('auto', 0)])
 
     def test_a_start_screen_without_auto_rounds_is_fine(self):
         nav = FakeNav(auto_error=True)
         Game(lambda: nav).enter(Mission('护送', lv=80))
-        self.assertEqual(nav.calls[0], ('go', Mission('护送', lv=80)))
+        self.assertEqual(nav.calls[1], ('go', Mission('护送', lv=80)))
+
+
+class TestOkScriptActivate(unittest.TestCase):
+
+    def test_asks_the_framework_to_bring_the_game_forward(self):
+        from src.device.okscript import OkScriptDevice
+        task = mock.Mock()
+        OkScriptDevice(task).activate()
+        task.executor.interaction.activate.assert_called_once()
 
 
 class TestUpstreamTasksOptIn(TaskTestCase):
