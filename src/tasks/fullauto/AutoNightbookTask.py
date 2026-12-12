@@ -7,6 +7,7 @@
 """
 import time
 
+from ok import TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.evidence import checkpoint
@@ -97,7 +98,8 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.log_info(f"导航到{self.describe(job.target)}")
         try:
             claim = self.claim if self.config.get("打完领奖", True) else None
-            until_offered(self, lambda: RunLoop(self, self.nav, job, between_runs=claim).run())
+            until_offered(self, lambda: RunLoop(self, self.nav, job, between_runs=claim,
+                                                stops=(TaskDisabledException,)).run())
             if isinstance(job.target, Letter):
                 report(self, {ENDLESS: '是', LETTERS_LEFT: '是'})
             if claim:

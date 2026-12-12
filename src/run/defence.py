@@ -3,10 +3,8 @@
 走的部分按出生点认路线：认得的重放录好的路线，认不得的按目标标记走，走到了就记成新路线。
 """
 import os
-import time
 
-from src.device.okscript import OkScriptDevice
-from src.run.waves import NO_WAVE, Waves
+from src.run.waves import NO_WAVE
 from src.walk import routes
 from src.walk.marker_walk import MarkerWalk
 from src.walk.minimap import MapLibrary
@@ -18,28 +16,25 @@ class Defence:
     names = ('扼守',)
     result_each_round = False
 
-    def __init__(self, task, mission, skills, clock=time.time):
-        self.task = task
-        self.mission = mission
-        self.skills = skills
-        self.clock = clock
-        self.waves = Waves(mission.dev, clock, log=task.log_info)
+    def __init__(self, kit):
+        self.kit = kit
+        self.mission, self.skills, self.clock = kit.mission, kit.skills, kit.clock
+        self.waves = kit.waves()
         self.maps = MapLibrary()
         self.routes = routes.RouteLibrary()
         self.wave, self.wave_since = -1, 0
 
     def begin(self):
         """一局开始：走到防守点。返回 False 表示没走到、已经放弃了这一局。"""
-        task = self.task
         self.waves.reset()
         self.skills.reset()
         # 刚进局内时小地图和目标标记还没画出来，按 ESC 也不出菜单
-        task.sleep(2)
+        self.kit.dev.sleep(2)
         if not self.walk():
             # 已经走了一段，离目标点旁的复位点最近；复位后不在防守范围里就从那儿再按标记走一次
             if not self.mission.reset_position() or not (self.wave_started(RESET_WAVE_WAIT) or
                                                          self.walk_from_here()):
-                task.log_info("复位后也没开始波次，放弃这一局")
+                self.kit.log("复位后也没开始波次，放弃这一局")
                 self.mission.give_up()
                 return False
         self.wave, self.wave_since = self.waves.current, self.clock()
@@ -51,15 +46,15 @@ class Defence:
 
     def tick(self):
         """在防守范围里打。返回 False 表示波次超时、已经放弃了这一局。"""
-        task = self.task
+        settings = self.kit.settings
         wave = self.waves.read()
         in_combat = wave != NO_WAVE
         if wave != self.wave:
             self.wave, self.wave_since = wave, self.clock()
         # 读不出波次时也要计时，不然一直读不出就永远不会超时
-        detect = task.config.get("战斗侦测", True)
-        if detect and self.clock() - self.wave_since >= task.config.get("超时时间", 120):
-            task.log_info("波次超时，放弃这一局")
+        detect = settings.get("战斗侦测", True)
+        if detect and self.clock() - self.wave_since >= settings.get("超时时间", 120):
+            self.kit.log("波次超时，放弃这一局")
             self.mission.give_up()
             return False
         if self.skills.ready(in_combat, detect):
@@ -71,7 +66,7 @@ class Defence:
         if self.waves.started(timeout):
             return True
         if not quiet:
-            self.task.log_info("走到了但波次没开始")
+            self.kit.log("走到了但波次没开始")
         return False
 
     def reach(self, walker, seen):
@@ -87,11 +82,11 @@ class Defence:
         return self.wave_started()
 
     def walker(self):
-        return MarkerWalk(OkScriptDevice(self.task), self.task.get_dodge_key(), self.clock)
+        return MarkerWalk(self.kit.dev, self.kit.keys['dodge'], self.clock)
 
     def identify_map(self):
-        name, score = self.maps.identify(self.task.next_frame())
-        self.task.log_info(f"地图 {name or '未知'}（{score:.2f}）")
+        name, score = self.maps.identify(self.kit.dev.frame())
+        self.kit.log(f"地图 {name or '未知'}（{score:.2f}）")
         return name
 
     def walk_from_here(self):
@@ -100,21 +95,21 @@ class Defence:
         return seen is not None and self.reach(walker, seen)
 
     def walk(self):
-        task = self.task
+        kit = self.kit
         walker = self.walker()
         seen = walker.wait_for_marker(timeout=10)
         if seen is None:
-            task.log_info("没找到目标标记")
-            task.screenshot("walk_no_marker")
+            kit.log("没找到目标标记")
+            kit.dev.snapshot("walk_no_marker")
             return False
         map_name = self.identify_map()
-        spawn, marker = task.next_frame(), (seen[0], walker.last_y)
+        spawn, marker = kit.dev.frame(), (seen[0], walker.last_y)
         route = self.routes.find(spawn, marker, map_name)
         if route is not None and route.walk_only:
-            task.log_info(f"路线 {route.name} 回放走不到，按标记走")
+            kit.log(f"路线 {route.name} 回放走不到，按标记走")
             return self.reach(walker, seen)
         if route is not None:
-            task.log_info(f"按路线 {route.name} 走")
+            kit.log(f"按路线 {route.name} 走")
             routes.play(walker.dev, route, walker.dodge)
             # 回放直接走进了防守范围时标记已经消失，距离也读不出来
             if self.wave_started(timeout=1, quiet=True):
@@ -129,9 +124,9 @@ class Defence:
             return False
         near, score, offset = self.routes.closest(spawn, marker)
         if near is not None:
-            task.log_info(f"没有对上的路线，最像 {near.name}：画面 {score:.2f}，标记差 {offset:.3f}")
+            kit.log(f"没有对上的路线，最像 {near.name}：画面 {score:.2f}，标记差 {offset:.3f}")
         if self.reach(walker, seen):
             path = self.routes.save(spawn, marker, walker.steps, map_name)
-            task.log_info(f"记下这条路线：{os.path.basename(path)}")
+            kit.log(f"记下这条路线：{os.path.basename(path)}")
             return True
         return False
