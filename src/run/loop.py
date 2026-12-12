@@ -14,7 +14,7 @@ from src.run import observe as O
 from src.run.defence import Defence
 from src.run.expulsion import Expulsion
 from src.run.exploration import Exploration
-from src.tasks.CommissionsTask import Mission
+from src.run.mission import MissionControl
 
 BEHAVIOURS = (Defence, Exploration, Expulsion)
 # 认不出的画面（加载、菜单、别的弹窗）停留这么久就交给导航重新进关卡
@@ -62,13 +62,18 @@ class Job:
 
 
 class RunLoop:
-    def __init__(self, task, nav, job, observer=None, clock=time.time, behaviours=BEHAVIOURS, between_runs=None):
-        """between_runs：一局打完后调用（最多每 CLAIM_EVERY 秒一次），可以随意导航，之后重新进关卡。"""
+    def __init__(self, task, nav, job, observer=None, clock=time.time, behaviours=BEHAVIOURS, between_runs=None,
+                 mission=None):
+        """between_runs：一局打完后调用（最多每 CLAIM_EVERY 秒一次），可以随意导航，之后重新进关卡。
+
+        mission 管开局、弹窗和撤离的按钮（见 mission.py），不给时用任务的「全局任务设定」。
+        """
         self.task, self.nav, self.job = task, nav, job
         self.between_runs = between_runs
         self.between_at = float('-inf')
         self.behaviours = behaviours
         self.observer = observer or O.Observer(OkScriptDevice(task))
+        self.mission = mission or MissionControl(self.observer.dev, task.commission_config, log=task.log_info)
         self.clock = clock
         self.behaviour = None
         self.mode = ''
@@ -184,8 +189,6 @@ class RunLoop:
         self.counted_dialog = self.observer.since
         self.failures = 0
         self.rounds_seen += 1
-        # 局内轮次之间的手册弹窗按 current_round 选
-        self.task.current_round = self.rounds_seen
         self.task.info_set("当前轮次", self.rounds_seen)
         self.behaviour.next_round()
         checkpoint(self.task, f'run{self.runs_done + 1}-round{self.rounds_seen}',
@@ -201,7 +204,7 @@ class RunLoop:
             return
         checkpoint(self.task, f'run{self.runs_done + 1}-leave',
                    "轮次弹窗一直没自动继续，撤离" if self.hands_off else f"打完 {self.rounds_seen} 轮，撤离")
-        self.task.quit_mission()
+        self.mission.retreat()
         self.left = True
         self.acted(now)
 
@@ -209,18 +212,15 @@ class RunLoop:
         # 自动轮次的下一轮开局前会弹加成选择，自己倒计时开局；这时去点会把开局取消，游戏就停在结算界面不再继续
         if self.live and self.behaviour.result_each_round and self.game_goes_on(now):
             return
-        # 局内轮次之间和开局前的手册弹窗布局不同，choose_drop_rate 按 mission_status 分
-        self.task.mission_status = Mission.CONTINUE if self.live else None
-        self.task.choose_drop_rate()
+        self.mission.drop_rate(between_rounds=self.live, round_now=self.rounds_seen)
 
     def on_letter(self, now):
         if self.live and self.game_goes_on(now):
             return
-        self.task.mission_status = Mission.CONTINUE if self.live else None
-        self.task.choose_letter()
+        self.mission.letter(between_rounds=self.live)
 
     def on_letter_reward(self, now):
-        self.task.choose_letter_reward()
+        self.mission.letter_reward()
 
     def on_result(self, now):
         if self.live and self.hands_off and self.behaviour.result_each_round:
@@ -242,7 +242,7 @@ class RunLoop:
 
     def finish_run(self):
         self.live = False
-        if self.task.result_lost():
+        if self.mission.lost():
             checkpoint(self.task, f'run{self.runs_done + 1}-lost',
                        f"第 {self.runs_done + 1} 局输了，打完 {self.rounds_seen} 轮")
             raise RunLost(f"第 {self.runs_done + 1} 局输了（游戏显示再接再厉），打完 {self.rounds_seen} 轮")
@@ -261,7 +261,7 @@ class RunLoop:
 
     def start(self, now):
         if self.due(now):
-            self.task.start_mission()
+            self.mission.start()
             self.acted(now)
 
     def due(self, now):
@@ -273,7 +273,7 @@ class RunLoop:
 
     def on_esc_menu(self, now):
         if now - self.observer.since >= ESC_MENU_WAIT:
-            self.task.send_key('esc')
+            self.mission.close_menu()
 
     def on_other(self, now):
         if now - self.observer.since >= POPUP_WAIT and self.due(now):

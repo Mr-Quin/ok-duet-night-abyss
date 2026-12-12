@@ -7,12 +7,12 @@ from src.run import observe as O
 
 
 class FakeTask:
+    """同时代替任务和开局、弹窗那些按钮（MissionControl）。"""
+
     def __init__(self):
         self.now = 0.0
         self.calls = []
-        self.mission_status = None
-        self.current_round = 0
-        self.lost = False
+        self.is_lost = False
 
     def sleep(self, seconds):
         self.now += seconds
@@ -23,21 +23,32 @@ class FakeTask:
     def info_set(self, key, value):
         pass
 
-    def result_lost(self):
-        return self.lost
+    def lost(self):
+        return self.is_lost
 
     def send_key(self, key):
         self.calls.append(('key', key))
 
+    def close_menu(self):
+        self.calls.append(('key', 'esc'))
+
     def wait_until(self, condition, time_out=0, raise_if_not_found=False, post_action=None):
         return condition()
 
-    def __getattr__(self, name):
-        if name in ('start_mission', 'quit_mission', 'continue_mission', 'choose_letter', 'choose_letter_reward'):
-            return lambda: self.calls.append(name)
-        if name == 'choose_drop_rate':
-            return lambda: self.calls.append(('manual', self.mission_status))
-        raise AttributeError(name)
+    def start(self):
+        self.calls.append('start')
+
+    def retreat(self):
+        self.calls.append('retreat')
+
+    def letter(self, between_rounds=False):
+        self.calls.append('letter')
+
+    def letter_reward(self):
+        self.calls.append('letter_reward')
+
+    def drop_rate(self, between_rounds=False, round_now=0):
+        self.calls.append(('manual', between_rounds))
 
 
 class Evidence:
@@ -99,12 +110,12 @@ def run(script, job, mode='扼守/无尽', begins=None, hold=1, nav=None, behavi
         between_runs=None, lost=False, task=None):
     """script 里每个阶段连着看到 hold 拍，frames 给出时按原样一拍一拍看；用完后停在最后一个。"""
     task, nav = task or FakeTask(), nav or FakeNav(mode)
-    task.lost = lost
+    task.is_lost = lost
     frames = list(frames or [s for s in script for _ in range(hold * O.Observer.SETTLE)])
     look = lambda t: frames.pop(0) if len(frames) > 1 else frames[0]
     defence, expulsion = behaviour('扼守', begins, ticks), behaviour('驱离', begins)
     loop = L.RunLoop(task, nav, job, observer=O.Observer(task, look), clock=lambda: task.now,
-                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs)
+                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task)
     loop.run()
     return task, nav, loop, defence, expulsion
 
@@ -116,8 +127,8 @@ class TestRunLoop(unittest.TestCase):
             [O.START, O.IN_RUN, O.ROUND_DIALOG, O.RESULT, O.MANUAL, O.IN_RUN, O.ROUND_DIALOG, O.RESULT],
             L.Job('target', rounds=1, runs=2))
         self.assertEqual(loop.runs_done, 2)
-        self.assertEqual(task.calls.count('quit_mission'), 2)
-        self.assertEqual(task.calls.count('start_mission'), 2)
+        self.assertEqual(task.calls.count('retreat'), 2)
+        self.assertEqual(task.calls.count('start'), 2)
         self.assertEqual(nav.calls[1], ('auto', 0))
         self.assertEqual(nav.calls[-1][0], 'go')
         self.assertEqual(defence.log.count('begin'), 2)
@@ -125,13 +136,12 @@ class TestRunLoop(unittest.TestCase):
     def test_hands_off_waits_for_the_game_then_retreats_from_a_stuck_dialog(self):
         task, nav, loop, _, _ = run([O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=3, runs=1), hold=120)
         self.assertIn(('auto', 2), nav.calls)
-        self.assertEqual(task.calls.count('quit_mission'), 1)
-        self.assertNotIn('continue_mission', task.calls)
+        self.assertEqual(task.calls.count('retreat'), 1)
 
     def test_hands_off_leaves_a_dialog_that_goes_away_to_the_game(self):
         task, _, loop, _, _ = run([O.IN_RUN, O.ROUND_DIALOG, O.IN_RUN, O.RESULT], L.Job('target', rounds=3, runs=1),
                                   hold=20)
-        self.assertNotIn('quit_mission', task.calls)
+        self.assertNotIn('retreat', task.calls)
         self.assertEqual(loop.runs_done, 1)
 
     def test_every_counted_round_is_passed_on_to_the_mission(self):
@@ -166,9 +176,9 @@ class TestRunLoop(unittest.TestCase):
 
     def test_the_game_picks_the_letter_between_rounds_when_it_runs_the_rounds(self):
         task, _, _, _, _ = run([O.IN_RUN, O.LETTER, O.IN_RUN, O.RESULT], L.Job('target', rounds=3, runs=1))
-        self.assertNotIn('choose_letter', task.calls)
+        self.assertNotIn('letter', task.calls)
         task, _, _, _, _ = run([O.IN_RUN, O.LETTER, O.RESULT], L.Job('target', rounds=3, runs=1), hold=120)
-        self.assertIn('choose_letter', task.calls)
+        self.assertIn('letter', task.calls)
 
     def test_stops_after_giving_up_too_many_runs_in_a_row(self):
         with self.assertRaisesRegex(L.GaveUpTooOften, '^连续放弃了 \\d+ 局，先停下$'):
@@ -211,7 +221,7 @@ class TestRunLoop(unittest.TestCase):
                                   mode='驱离', behaviours=(each,))
         self.assertEqual((loop.runs_done, loop.rounds_seen), (1, 2))
         self.assertEqual(each.log.count('begin'), 1)
-        self.assertNotIn('start_mission', task.calls)
+        self.assertNotIn('start', task.calls)
 
     def test_the_popup_before_the_next_auto_round_is_left_for_the_game_to_start(self):
         each = behaviour('驱离', each=True)
@@ -241,14 +251,14 @@ class TestRunLoop(unittest.TestCase):
         frames = [O.IN_RUN] * 4 + [O.RESULT] + [O.IN_RUN] * 4 + [O.ROUND_DIALOG] * 2 + [O.RESULT] * 2
         task, _, loop, _, _ = run(None, L.Job('target', rounds=1, runs=1), mode='扼守', frames=frames)
         self.assertEqual(loop.runs_done, 1)
-        self.assertEqual(task.calls.count('quit_mission'), 1)
+        self.assertEqual(task.calls.count('retreat'), 1)
 
     def test_the_manual_popup_layout_depends_on_whether_the_run_has_started(self):
         task, _, _, _, _ = run([O.START, O.MANUAL, O.IN_RUN, O.ROUND_DIALOG, O.MANUAL, O.IN_RUN, O.ROUND_DIALOG,
                                 O.RESULT], L.Job('target', rounds=2, runs=1))
         manual = [c for c in task.calls if isinstance(c, tuple) and c[0] == 'manual']
-        self.assertEqual(manual[0], ('manual', None))
-        self.assertEqual(manual[-1][1], L.Mission.CONTINUE)
+        self.assertEqual(manual[0], ('manual', False))
+        self.assertEqual(manual[-1], ('manual', True))
 
     def test_a_navigation_error_on_the_way_in_is_retried_from_the_open_world(self):
         nav = FakeNav('扼守')
@@ -267,7 +277,8 @@ class TestRunLoop(unittest.TestCase):
     def test_expulsion_missions_hand_their_rounds_to_the_game_like_defence(self):
         for mode in ('驱离', '驱逐', '避险'):
             task, nav = FakeTask(), FakeNav(mode)
-            loop = L.RunLoop(task, nav, L.Job('target', rounds=99, runs=1), observer=O.Observer(task, lambda t: O.START))
+            loop = L.RunLoop(task, nav, L.Job('target', rounds=99, runs=1),
+                             observer=O.Observer(task, lambda t: O.START), mission=task)
             loop.enter()
             self.assertEqual(nav.calls[-1], ('auto', 98), mode)
 
@@ -289,7 +300,7 @@ class TestRunLoop(unittest.TestCase):
             names = ('探险',)
         task, nav = FakeTask(), FakeNav('探险')
         loop = L.RunLoop(task, nav, L.Job('target', runs=1), observer=O.Observer(task, lambda t: O.START),
-                         behaviours=(Child, parent))
+                         behaviours=(Child, parent), mission=task)
         loop.enter()
         nav.mode = '驱离'
         loop.enter()
@@ -363,7 +374,7 @@ class StuckManualTask(FakeTask):
         self.tries = []
         self.evidence = Evidence()
 
-    def choose_drop_rate(self):
+    def drop_rate(self, between_rounds=False, round_now=0):
         self.tries.append(1)
         if self.fails and self.fails.pop(0):
             raise Exception()
