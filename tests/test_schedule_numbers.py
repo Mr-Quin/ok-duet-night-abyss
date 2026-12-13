@@ -3,7 +3,7 @@ import unittest
 
 from src.config import config
 
-PINNED = {'AutoNightbookTask': 8, 'AutoDailyClaimTask': 9, 'RoutineTask': 22}
+PINNED = {'AutoNightbookTask': 7, 'AutoDailyClaimTask': 8, 'RoutineTask': 20}
 
 
 class TestScheduleNumbers(unittest.TestCase):

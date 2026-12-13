@@ -74,6 +74,13 @@ class TestCatalog(unittest.TestCase):
         self.assertIn('自动夜航手册', found)
         self.assertEqual(found['自动夜航手册'].host, 'AutoNightbookTask')
 
+    def test_the_coin_preset_runs_commission_defence_on_the_nightbook_blocks(self):
+        found = catalog.presets()
+        coins = found['自动皎皎币']
+        self.assertEqual(coins.host, 'AutoNightbookTask')
+        self.assertEqual(coins.blocks, found['自动夜航手册'].blocks)
+        self.assertEqual(coins.settings, {'来源': '委托 扼守', '等级': 'Lv.70'})
+
     def test_a_preset_can_reuse_another_and_pin_settings(self):
         base = {'name': '底', 'host': 'H', 'start': 'A', 'settings': {'来源': '夜航手册', '刷几次': 3},
                 'blocks': {'A': {'do': 'a', 'on': {'好了': '完成'}}}}
