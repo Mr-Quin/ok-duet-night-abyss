@@ -95,6 +95,18 @@ class TestLevelPositions(unittest.TestCase):
         self.assertEqual(S.level_positions(screen(('30', 0.075, 0.3))), {})
 
 
+class TestSelectedSection(unittest.TestCase):
+
+    def test_the_underline_marks_the_section_not_the_whitest_label(self):
+        # 今日行程开着入门指南时，没选中的「委托」字比选中的还白，只有选中的下面有亮线
+        img = np.zeros((720, 1280, 3), np.uint8)
+        for x, rows in ((S.SECTION_X[0], 3), (S.SECTION_X[1], 5)):
+            img[16:16 + rows, int((x - 0.03) * 1280):int((x + 0.03) * 1280)] = 255
+        x = S.SECTION_X[0]
+        img[37:40, int((x - 0.05) * 1280):int((x + 0.05) * 1280)] = 255
+        self.assertEqual(S.selected_section(Screen(img, [])), '今日行程')
+
+
 class SwallowingBackend(FakeBackend):
     """主菜单上前几次按 esc 被游戏吞掉，之后才回到大世界。"""
 
