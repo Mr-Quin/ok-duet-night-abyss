@@ -17,6 +17,8 @@ TAB_Y = 0.157
 TAB_LINE_Y = (0.176, 0.19)
 SECTION_X = [0.182, 0.302, 0.422, 0.541]
 SECTION_Y = 0.027
+# 选中分区下面的亮线。分区的字不可靠：有红点或新内容时没选中的字也是白的
+SECTION_LINE_Y = (0.049, 0.057)
 # 选中项的白字、亮线或圆圈所占比例在 0.05 以上，未选中的是 0
 SELECTED_LIT = 0.03
 
@@ -82,7 +84,7 @@ def selected_tab(scr):
 
 
 def selected_section(scr):
-    lit = [scr.lit(x - 0.03, SECTION_Y - 0.012, x + 0.03, SECTION_Y + 0.012) for x in SECTION_X]
+    lit = [scr.lit(x - 0.04, SECTION_LINE_Y[0], x + 0.04, SECTION_LINE_Y[1]) for x in SECTION_X]
     return T.SECTIONS[int(np.argmax(lit))] if max(lit) > SELECTED_LIT else None
 
 
