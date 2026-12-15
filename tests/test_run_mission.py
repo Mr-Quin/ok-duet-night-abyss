@@ -216,6 +216,12 @@ class TestRetreatAndResult(unittest.TestCase):
         self.assertTrue(control(FakeGame(RESULT, texts={M.RESULT_TITLE: '再接再厉'})).lost())
         self.assertFalse(control(FakeGame(RESULT, texts={M.RESULT_TITLE: '委托完成'})).lost())
 
+    def test_the_title_box_holds_the_title_where_a_loss_and_a_win_put_it(self):
+        # 输了的结算多一行「今日剩余加成次数」，标题比赢了时高出一截
+        lost, won = (0.553, 0.59), (0.617, 0.655)
+        self.assertLessEqual(M.RESULT_TITLE[1], lost[0])
+        self.assertGreaterEqual(M.RESULT_TITLE[3], won[1])
+
     def test_closing_the_menu_presses_escape(self):
         game = FakeGame(())
         control(game).close_menu()

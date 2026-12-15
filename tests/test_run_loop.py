@@ -136,7 +136,7 @@ class TestRunLoop(unittest.TestCase):
 
     def test_hands_off_waits_for_the_game_then_retreats_from_a_stuck_dialog(self):
         task, nav, loop, _, _ = run([O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=3, runs=1), hold=120)
-        self.assertIn(('auto', 2), nav.calls)
+        self.assertIn(('auto', 3), nav.calls)
         self.assertEqual(task.calls.count('retreat'), 1)
 
     def test_hands_off_leaves_a_dialog_that_goes_away_to_the_game(self):
@@ -307,7 +307,7 @@ class TestRunLoop(unittest.TestCase):
             loop = L.RunLoop(task, nav, L.Job('target', rounds=99, runs=1),
                              observer=O.Observer(task, lambda t: O.START), mission=task, skills=task, keys={})
             loop.enter()
-            self.assertEqual(nav.calls[-1], ('auto', 98), mode)
+            self.assertEqual(nav.calls[-1], ('auto', 99), mode)
 
     def test_running_out_of_letters_is_not_retried(self):
         nav = FakeNav('扼守')
