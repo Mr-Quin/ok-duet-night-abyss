@@ -154,6 +154,12 @@ class TestRunLoop(unittest.TestCase):
         self.assertEqual((loop.rounds_seen, defence.log.count('round')), (2, 2))
         self.assertEqual((settles.rounds_seen, each.log.count('round')), (2, 2))
 
+    def test_a_round_dialog_read_as_something_else_is_still_counted_by_the_bonus_pick_after_it(self):
+        script = [O.IN_RUN, O.ROUND_DIALOG, O.MANUAL, O.IN_RUN, O.OTHER, O.MANUAL, O.IN_RUN, O.ROUND_DIALOG,
+                  O.MANUAL, O.IN_RUN, O.RESULT]
+        _, _, loop, defence, _ = run(script, L.Job('target', rounds=4, runs=1), hold=2)
+        self.assertEqual((loop.rounds_seen, defence.log.count('round')), (3, 3))
+
     def test_picks_the_behaviour_from_the_mission_type(self):
         task, nav, loop, defence, expulsion = run([O.IN_RUN, O.RESULT], L.Job('target', rounds=3, runs=1),
                                                   mode='驱离')
