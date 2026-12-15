@@ -96,7 +96,7 @@ class RunLoop:
         self.give_ups_since_result = 0
         self.live = False
         self.rounds_seen = 0
-        self.counted_dialog = None
+        self.fought = False
         self.left = False
         self.acted_on, self.acted_at = None, 0
         self.renavigated_at = 0
@@ -173,6 +173,7 @@ class RunLoop:
                 self.gave_up()
         elif not self.behaviour.tick():
             self.gave_up()
+        self.fought = self.live
 
     def gave_up(self):
         checkpoint(self.task, f'run{self.runs_done + 1}-gave-up', f"第 {self.runs_done + 1} 局放弃，打完 {self.rounds_seen} 轮")
@@ -196,10 +197,10 @@ class RunLoop:
         self.task.sleep(0.5)
 
     def count_round(self):
-        """同一次出现的轮次弹窗或结算界面只算一轮。"""
-        if self.counted_dialog == self.observer.since:
+        """打完一轮后第一次看到轮次弹窗、结算或加成选择时算一轮，到下一次局内之前不再算。"""
+        if not self.fought:
             return
-        self.counted_dialog = self.observer.since
+        self.fought = False
         self.failures = 0
         self.rounds_seen += 1
         self.task.info_set("当前轮次", self.rounds_seen)
@@ -222,6 +223,9 @@ class RunLoop:
         self.acted(now)
 
     def on_manual(self, now):
+        # 轮次弹窗偶尔认不出来，紧接着的加成选择也说明这一轮打完了
+        if self.live:
+            self.count_round()
         # 自动轮次的下一轮开局前会弹加成选择，自己倒计时开局；这时去点会把开局取消，游戏就停在结算界面不再继续
         if self.live and self.behaviour.result_each_round and self.game_goes_on(now):
             return
