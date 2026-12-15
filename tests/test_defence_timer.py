@@ -11,6 +11,7 @@ def defence(kit):
     d.kit, d.mission, d.skills, d.clock = kit, kit.mission, kit.skills, kit.clock
     d.waves = Waves([0])
     d.wave, d.wave_since = 0, kit.clock()
+    d.noted_since = None
     return d
 
 
@@ -36,6 +37,24 @@ class TestDefenceTimer(unittest.TestCase):
         self.assertFalse(self.d.tick())
         self.assertIn('波次超时，放弃这一局', self.kit.logs)
         self.assertTrue(self.kit.mission.gave_up)
+
+    def test_a_wave_past_half_the_timeout_is_recorded_once(self):
+        self.now += 44
+        self.d.tick()
+        self.assertEqual(self.kit.checkpoints, [])
+        self.now += 1
+        self.d.tick()
+        self.now += 10
+        self.d.tick()
+        self.assertEqual(self.kit.checkpoints, [('wave-slow', '波次 0 已经 45 秒没变')])
+
+    def test_each_round_gets_its_own_record_of_a_slow_wave(self):
+        self.now += 45
+        self.d.tick()
+        self.d.next_round()
+        self.now += 50
+        self.d.tick()
+        self.assertEqual(len(self.kit.checkpoints), 2)
 
     def test_skills_are_cast_only_in_a_fight(self):
         self.d.tick()
