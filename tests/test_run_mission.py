@@ -216,6 +216,13 @@ class TestRetreatAndResult(unittest.TestCase):
         self.assertTrue(control(FakeGame(RESULT, texts={M.RESULT_TITLE: '再接再厉'})).lost())
         self.assertFalse(control(FakeGame(RESULT, texts={M.RESULT_TITLE: '委托完成'})).lost())
 
+    def test_a_loss_is_seen_once_the_title_has_faded_in(self):
+        game = FakeGame(RESULT)
+        read = game.ocr_region
+        game.ocr_region = lambda *a, **k: read(*a, **k) if game.now >= 1.5 else []
+        game.texts = {M.RESULT_TITLE: '再接再厉'}
+        self.assertTrue(control(game).lost())
+
     def test_the_title_box_holds_the_title_where_a_loss_and_a_win_put_it(self):
         # 输了的结算多一行「今日剩余加成次数」，标题比赢了时高出一截
         lost, won = (0.553, 0.59), (0.617, 0.655)
