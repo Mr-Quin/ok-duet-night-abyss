@@ -114,7 +114,7 @@ class SimGame:
     def start(self):
         self.calls.append('start')
         if self.phase in ('start', 'result'):
-            self.auto_left = self.auto
+            self.auto_left = max(0, self.auto - 1)
             self.rounds_played = 0
             self.go_to('manual')
 

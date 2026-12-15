@@ -222,6 +222,9 @@ class TestJobFromSettings(unittest.TestCase):
         job = B.job_from({'每局轮次': 0, '刷几次': 4})
         self.assertEqual((job.rounds, job.runs), (1, 4))
 
+    def test_rounds_stop_at_what_the_slider_allows(self):
+        self.assertEqual(B.job_from({'每局轮次': 150}).rounds, 99)
+
 
 if __name__ == '__main__':
     unittest.main()
