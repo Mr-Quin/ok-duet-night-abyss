@@ -11,6 +11,7 @@ def defence(kit):
     d.kit, d.mission, d.skills, d.clock = kit, kit.mission, kit.skills, kit.clock
     d.waves = Waves([0])
     d.wave, d.wave_since = 0, kit.clock()
+    d.noted_since = None
     return d
 
 
