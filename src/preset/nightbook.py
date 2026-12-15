@@ -43,7 +43,7 @@ class Run:
 
 def job_from(settings):
     level = int(str(settings.get("等级", BOOK_LEVELS[1])).replace("Lv.", ""))
-    rounds = min(100, max(1, int(settings.get("每局轮次", 3) or 1)))
+    rounds = min(99, max(1, int(settings.get("每局轮次", 3) or 1)))
     runs = int(settings.get("刷几次", 0) or 0)
     if settings.get("来源") == SOURCES[1]:
         target = Mission(MODE, lv=level)

@@ -32,7 +32,7 @@ ACTION_TIMEOUT = 15
 # 要人自己选密函或奖励时，等这么久
 USER_WAIT = 300
 CHECK_EVERY = 0.2
-RESULT_TITLE = (0.03, 0.6, 0.16, 0.67)
+RESULT_TITLE = (0.03, 0.54, 0.16, 0.67)
 
 # 设置里的页签只有图标，选中的那个下面才写着名字；「其他」是最后一个
 SETTINGS = '设置'
