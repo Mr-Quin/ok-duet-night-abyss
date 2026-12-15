@@ -33,6 +33,7 @@ ACTION_TIMEOUT = 15
 USER_WAIT = 300
 CHECK_EVERY = 0.2
 RESULT_TITLE = (0.03, 0.54, 0.16, 0.67)
+TITLE_WAIT = 5
 
 # 设置里的页签只有图标，选中的那个下面才写着名字；「其他」是最后一个
 SETTINGS = '设置'
@@ -103,8 +104,17 @@ class MissionControl:
         return self.dev.ocr_region(Screen(img, []), *box, scale=scale)
 
     def lost(self):
-        """结算界面左下角写着「再接再厉」；赢了的那一局写的是「委托完成」。"""
-        return any('再接再厉' in i['t'] for i in self.text_in(self.dev.frame(), RESULT_TITLE))
+        """结算界面左下角写着「再接再厉」；赢了的那一局写的是「委托完成」。
+
+        结算界面认出来时标题还没淡入，等标题出来再判断；一直没出来就当打完了。
+        """
+        title = []
+
+        def shown():
+            title[:] = [i['t'] for i in self.text_in(self.dev.frame(), RESULT_TITLE)]
+            return any(w in t for t in title for w in ('再接再厉', '委托完成'))
+        self.until(shown, timeout=TITLE_WAIT)
+        return any('再接再厉' in t for t in title)
 
     # ---- 等 ----
 
