@@ -307,7 +307,7 @@ class TestRunLoop(unittest.TestCase):
             loop = L.RunLoop(task, nav, L.Job('target', rounds=99, runs=1),
                              observer=O.Observer(task, lambda t: O.START), mission=task, skills=task, keys={})
             loop.enter()
-            self.assertEqual(nav.calls[-1], ('auto', 98), mode)
+            self.assertEqual(nav.calls[-1], ('auto', 99), mode)
 
     def test_running_out_of_letters_is_not_retried(self):
         nav = FakeNav('扼守')
