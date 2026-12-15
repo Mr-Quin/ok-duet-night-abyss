@@ -92,6 +92,8 @@ class FakeKit(Kit):
                          settings or {}, clock or (lambda: dev.now), self.logs.append)
         self.shown = {k: list(v) for k, v in (shown or {}).items()}
         self.wave_readings = waves
+        self.checkpoints = []
+        self.checkpoint = lambda slug, text: self.checkpoints.append((slug, text))
 
     def waves(self):
         return Waves(self.wave_readings)

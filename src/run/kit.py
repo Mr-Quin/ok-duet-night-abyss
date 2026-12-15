@@ -16,6 +16,8 @@ class Kit:
     settings: dict = field(default_factory=dict)
     clock: object = time.time
     log: object = print
+    # (slug, text) 记一个检查点：一行记录加一张当时的画面
+    checkpoint: object = lambda slug, text: None
 
     def waves(self):
         return Waves(self.dev, self.clock, log=self.log)

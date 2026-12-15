@@ -23,6 +23,7 @@ class Defence:
         self.maps = MapLibrary()
         self.routes = routes.RouteLibrary()
         self.wave, self.wave_since = -1, 0
+        self.noted_since = None
 
     def begin(self):
         """一局开始：走到防守点。返回 False 表示没走到、已经放弃了这一局。"""
@@ -53,7 +54,12 @@ class Defence:
             self.wave, self.wave_since = wave, self.clock()
         # 读不出波次时也要计时，不然一直读不出就永远不会超时
         detect = settings.get("战斗侦测", True)
-        if detect and self.clock() - self.wave_since >= settings.get("超时时间", 120):
+        timeout, waited = settings.get("超时时间", 120), self.clock() - self.wave_since
+        # 正常一波二三十秒就打完，过了一半还没动多半是有怪卡在打不到的地方，留张画面看是哪儿
+        if detect and waited >= timeout / 2 and self.noted_since != self.wave_since:
+            self.noted_since = self.wave_since
+            self.kit.checkpoint('wave-slow', f"波次 {wave} 已经 {int(waited)} 秒没变")
+        if detect and waited >= timeout:
             self.kit.log("波次超时，放弃这一局")
             self.mission.give_up()
             return False

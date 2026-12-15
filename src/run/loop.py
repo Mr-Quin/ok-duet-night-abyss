@@ -85,7 +85,8 @@ class RunLoop:
         keys = keys if keys is not None else task_keys(task)
         self.skills = skills or Skills(self.observer.dev, task.commission_skill_config, keys, clock)
         self.kit = Kit(self.observer.dev, self.mission, self.skills, keys, getattr(task, 'config', {}), clock,
-                       task.log_info)
+                       task.log_info,
+                       lambda slug, text: checkpoint(task, f'run{self.runs_done + 1}-{slug}', text))
         self.stops = (JobStopped,) + tuple(stops)
         self.clock = clock
         self.behaviour = None
