@@ -94,8 +94,9 @@ class TestCatalog(unittest.TestCase):
 
 
 class Loop:
-    def __init__(self, result):
+    def __init__(self, result, runs=()):
         self.result = result
+        self.runs = list(runs)
 
     def run(self):
         if isinstance(self.result, Exception):
@@ -119,13 +120,14 @@ class Book:
         self.settings = dict({'打完领奖': True}, **(settings or {}))
         self.now = self.HOUR * 100 + 600
         self.loops, self.claims, self.facts, self.sleeps, self.checkpoints = [], 0, {}, [], []
+        self.tallies = []
         self.nav = Nav()
         self.run = B.Run(B.Job(target), self.nav, self.loop, self.claim, self.facts.update,
                          lambda slug, text: self.checkpoints.append(text), clock=lambda: self.now, sleep=self.sleep)
 
     def loop(self, job, between_runs):
         self.loops.append(between_runs)
-        return Loop(self.results.pop(0))
+        return Loop(self.results.pop(0), self.tallies.pop(0) if self.tallies else ())
 
     def claim(self):
         self.claims += 1
@@ -146,6 +148,17 @@ def not_offered(offered=None):
 
 
 class TestNightbook(unittest.TestCase):
+
+    def test_the_outcome_adds_up_the_runs_of_every_entry(self):
+        book = Book(ENDLESS, not_offered(), None, settings={'等委托最多几小时': 2})
+        book.tallies = [[], [('放弃', 0), ('打完', 20)]]
+        book.play()
+        self.assertEqual(B.outcome(book.run), '打完 1 局（20 轮），放弃 1 局')
+
+    def test_the_outcome_of_a_run_that_never_got_in(self):
+        book = Book(ENDLESS, NoLetters(None), settings={'没有密函就跳过': True})
+        book.play()
+        self.assertEqual(B.outcome(book.run), '没有开打')
 
     def test_plays_then_claims(self):
         book = Book(Nightbook(60, 0), None)
@@ -208,6 +221,22 @@ class TestNightbook(unittest.TestCase):
         for error, target, why in cases:
             with self.subTest(why=why), self.assertRaisesRegex(PresetFailed, why):
                 Book(target, error).play()
+
+
+class TestSummary(unittest.TestCase):
+
+    def test_a_nightbook_row(self):
+        self.assertEqual(B.summarize({'来源': '夜航手册', '等级': 'Lv.65', '第几个': 1, '每局轮次': 50, '刷几次': 1}),
+                         '夜航手册 Lv.65 第 1 行，每局 50 轮，打 1 局')
+
+    def test_a_letter_that_may_be_skipped(self):
+        settings = {'来源': '委托密函', '密函': '任意', '密函委托': '任意', '没有密函就跳过': True,
+                    '每局轮次': 20, '刷几次': 1}
+        self.assertEqual(B.summarize(settings), '委托密函「任意」栏的无尽委托，每局 20 轮，打 1 局，没有就跳过')
+
+    def test_no_limit_on_runs(self):
+        self.assertEqual(B.summarize({'来源': '委托 扼守', '等级': 'Lv.70', '每局轮次': 3, '刷几次': 0}),
+                         '委托「扼守/无尽」Lv.70，每局 3 轮，一直打')
 
 
 class TestJobFromSettings(unittest.TestCase):

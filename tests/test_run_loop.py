@@ -175,6 +175,13 @@ class TestRunLoop(unittest.TestCase):
                                         L.Job('target', rounds=1, runs=1), begins=[False, True])
         self.assertEqual(defence.log.count('begin'), 2)
         self.assertEqual(loop.runs_done, 1)
+        self.assertEqual(loop.runs, [('放弃', 0), ('打完', 1)])
+
+    def test_the_tally_reads_as_one_line(self):
+        self.assertEqual(L.outcome_text([]), '没有开打')
+        self.assertEqual(L.outcome_text([('打完', 48)]), '打完 1 局（48 轮）')
+        self.assertEqual(L.outcome_text([('放弃', 1), ('打完', 48), ('打完', 50), ('失败', 26)]),
+                         '打完 2 局（共 98 轮），放弃 1 局，1 局失败（打完 26 轮）')
 
     def test_a_missed_result_screen_does_not_skip_the_next_runs_start(self):
         _, _, loop, defence, _ = run([O.IN_RUN, O.START, O.IN_RUN, O.ROUND_DIALOG, O.RESULT],
