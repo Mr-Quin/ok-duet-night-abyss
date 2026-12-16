@@ -35,7 +35,7 @@ class RoutineTask(BaseDNATask):
         })
         self.config_description.update({
             "步骤": "增删、排序步骤，改每一步的设置；可以加检查委托密函、等待、循环和「如果」",
-            "失败后继续": "一步失败后接着跑下一步；关掉时一步失败就停",
+            "失败后继续": "开启后，一步失败继续跑下一步；关闭后，一步失败就停",
         })
         self.config_type["步骤"] = {"type": "button", "text": "编辑步骤", "icon": FluentIcon.EDIT,
                                    "callback": self.edit_steps}
@@ -51,7 +51,7 @@ class RoutineTask(BaseDNATask):
         try:
             raw = json.loads(self.config.get("步骤") or "{}")
         except json.JSONDecodeError as e:
-            raise Exception(f"步骤不是合法的 JSON：{e}")
+            raise Exception(f"步骤不是有效的 JSON：{e}")
         try:
             return parse_steps(raw, {name: spec_of(t) for name, t in tasks.items()}, self.presets()), tasks
         except StepError as e:
@@ -67,34 +67,34 @@ class RoutineTask(BaseDNATask):
             self.log_info(f"检查点记录在 {self.evidence.folder}")
         except Exception as e:
             self.evidence = None
-            self.log_info(f"建不了检查点文件夹：{e}")
+            self.log_info(f"无法创建检查点文件夹：{e}")
         if hasattr(self.executor.interaction, 'activate'):
             self.executor.interaction.activate()
         try:
             wait_for_game(OkScriptDevice(self), self.log_info)
         except Blocked as e:
-            checkpoint(self, 'blocked', f"启动时停下：{e}。画面上的文字：{' '.join(e.texts)}", notify=True)
+            checkpoint(self, 'blocked', f"启动时停止：{e}；画面文字：{' '.join(e.texts)}", notify=True)
             # 反作弊报错留着给人看，关掉游戏等下次定时任务再开就等于重试了
             if e.reason != ANTI_CHEAT:
                 self.close_if_exit()
-            raise Exception(f"启动时停下：{e}")
-        checkpoint(self, 'ready', "游戏可以操作了，开始跑步骤")
+            raise Exception(f"启动时停止：{e}")
+        checkpoint(self, 'ready', "游戏可操作，开始跑流程")
         game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH))
         try:
             results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game,
                                 stops=(TaskDisabledException, FinishedException), presets=self.presets())
         except StepFailed as e:
             failed = "；".join(r.line() for r in e.results if not r.ok)
-            checkpoint(self, 'end', f"流程没跑完（跑了 {len(e.results)} 步）：{failed}", notify=True)
+            checkpoint(self, 'end', f"流程未完成（已执行 {len(e.results)} 步）：{failed}", notify=True)
             self.close_if_exit()
             raise Exception(str(e))
         except TaskDisabledException:
             checkpoint(self, 'end', "流程已停止")
             raise
-        checkpoint(self, 'end', f"流程跑完了：{len(results)} 步", notify=True)
+        checkpoint(self, 'end', f"流程完成，共 {len(results)} 步", notify=True)
 
     def close_if_exit(self):
         if self.exit_after_task or self.config.get('Exit After Task'):
-            self.log_info("失败后也按设置关掉游戏和 ok-dna")
+            self.log_info("按退出设置关闭游戏和 ok-dna")
             self.executor.device_manager.stop_hwnd()
             communicate.quit.emit()

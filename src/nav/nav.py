@@ -69,23 +69,23 @@ class Nav:
             state = self.where()
             info = state.info
             if state.screen != 'start' or info.get('auto_on') is None:
-                raise NavError('%s 上没有自动轮次设置' % state.screen)
+                raise NavError('「%s」界面上没有自动轮次设置' % state.screen)
             if info['auto_on'] != (n > 0):
-                self.log('  自动轮次%s' % ('打开' if n else '关闭'))
+                self.log('  自动轮次已%s' % ('打开' if n else '关闭'))
                 self.tap(*info['auto_switch'])
                 continue
             cur, y = info['auto_rounds'], info['auto_buttons_y']
             if n == 0 or cur == n:
                 return
             if cur is None:
-                raise NavError('自动轮次已打开但读不出轮次数')
+                raise NavError('自动轮次已打开，但读不出轮次数')
             # 两端的按钮直接跳到 1 或 99；离得远先点一下滑条上目标的位置，剩下的用加减按钮补。
             # 拖滑块不行：从 1 拖出去会一直滑到 99
             if n in (1, 99):
                 self.tap(S.AUTO_MIN_X if n == 1 else S.AUTO_MAX_X, y)
             elif abs(n - cur) > 2 and not tapped:
                 tapped = True
-                self.log('  点滑条 %d -> %d' % (cur, n))
+                self.log('  点滑条：轮次 %d -> %d' % (cur, n))
                 self.tap(S.auto_slider_x(n), y)
             elif min(n - 1, 99 - n) + 1 < abs(n - cur):
                 self.tap(S.AUTO_MIN_X if n - 1 <= 99 - n else S.AUTO_MAX_X, y)
@@ -93,4 +93,4 @@ class Nav:
                 for _ in range(min(abs(cur - n), 10)):
                     self.b.click(S.AUTO_PLUS_X if n > cur else S.AUTO_MINUS_X, y)
                     self.b.sleep(0.12)
-        raise NavError('没能把自动轮次设成 %d' % n)
+        raise NavError('没能把自动轮次设为 %d' % n)

@@ -156,7 +156,7 @@ class MissionControl:
             clicked = True
             if self.until(self.past_start, timeout=2):
                 return
-        raise MissionStuck('点了开始，一直没进下一步' if clicked else '没看到开始或再次进行')
+        raise MissionStuck('已点「开始」，但下一步没有出现' if clicked else '没看到「开始」或「再次进行」')
 
     def drop_rate(self, between_rounds=False, round_now=0):
         """委托手册：按设置点一格，再点确认直到弹窗关掉。
@@ -168,10 +168,10 @@ class MissionControl:
         item = self.manual_item(between_rounds, round_now)
         if item:
             self.tap(*COORD.MANUAL_ITEM[item])
-            self.log(f"使用委托手册: {item}")
+            self.log(f"使用委托手册「{item}」")
             self.dev.sleep(0.25)
         confirm = COORD.MANUAL_CONFIRM_NEXT if between_rounds else COORD.MANUAL_CONFIRM
-        self.must(lambda: not self.manual_popup(), '委托手册弹窗关不掉', act=lambda: self.tap(*confirm))
+        self.must(lambda: not self.manual_popup(), '委托手册弹窗没有关闭', act=lambda: self.tap(*confirm))
 
     def manual_item(self, between_rounds, round_now):
         item = self.settings.get("委托手册", NO_MANUAL)
@@ -196,8 +196,8 @@ class MissionControl:
         """
         mode = self.letter_mode()
         if mode == LETTER_HANDLE_WAIT_USER:
-            self.log("需自行选择密函")
-            self.must(lambda: not self.letter_popup(), '一直没人选密函', timeout=USER_WAIT)
+            self.log("请手动选择密函")
+            self.must(lambda: not self.letter_popup(), '等待手动选择密函超时', timeout=USER_WAIT)
             return
         if not self.letter_popup():
             return
@@ -211,17 +211,17 @@ class MissionControl:
         def press():
             self.tap(*confirm)
             self.dev.sleep(1)
-        self.must(lambda: not self.letter_popup(), '密函弹窗关不掉', act=press)
+        self.must(lambda: not self.letter_popup(), '密函弹窗没有关闭', act=press)
 
     def letter_reward(self):
         strategy = self.settings.get("密函奖励偏好", LETTER_REWARD_DEFAULT)
         if strategy == LETTER_REWARD_WAIT_USER:
-            self.log("需自行选择密函奖励")
-            self.must(lambda: not self.letter_reward_popup(), '一直没人选密函奖励', timeout=USER_WAIT)
+            self.log("请手动选择密函奖励")
+            self.must(lambda: not self.letter_reward_popup(), '等待手动选择密函奖励超时', timeout=USER_WAIT)
         else:
             if strategy in (LETTER_REWARD_COUNT_ZERO, LETTER_REWARD_COUNT_MIN, LETTER_REWARD_COUNT_MAX):
                 self.pick_reward(strategy)
-            self.must(lambda: not self.letter_reward_popup(), '密函奖励弹窗关不掉',
+            self.must(lambda: not self.letter_reward_popup(), '密函奖励弹窗没有关闭',
                       act=lambda: self.tap(*COORD.LETTER_REWARD_CONFIRM))
         self.dev.sleep(0.1)
 
@@ -243,20 +243,20 @@ class MissionControl:
 
     def pick_reward(self, strategy):
         counts = self.reward_counts()
-        self.log(f"当前识别到的奖励持有数: {counts}")
+        self.log(f"当前奖励持有数：{counts}")
         if strategy == LETTER_REWARD_COUNT_ZERO:
             index = next((i for i, n in enumerate(counts) if n == 0), None)
             if index is None:
-                self.log("未识别到持有数为0的奖励，使用默认奖励")
+                self.log("没有识别到持有数为 0 的奖励，保持默认选择")
                 return
         elif strategy == LETTER_REWARD_COUNT_MIN:
             index = counts.index(min(counts))
         else:
             index = counts.index(max(counts))
-        self.log(f"策略[{strategy}] -> 选择第 {index + 1} 个奖励，持有数: {counts[index]}")
+        self.log(f"按「{strategy}」选第 {index + 1} 个奖励，持有数：{counts[index]}")
         x0, y0, x1, y1 = REWARD_COUNT_BOX[index]
         # 点持有数那一条；点卡片中间的图案只会弹出物品详情
-        self.must(lambda: self.reward_selected(index), f'第 {index + 1} 个奖励选不上', timeout=10,
+        self.must(lambda: self.reward_selected(index), f'第 {index + 1} 个奖励没有选中', timeout=10,
                   act=lambda: (self.tap((x0 + x1) / 2, (y0 + y1) / 2), self.dev.sleep(0.3)))
 
     def reward_selected(self, index):
@@ -265,10 +265,10 @@ class MissionControl:
 
     def retreat(self):
         """轮次弹窗点撤离，等弹窗关掉、离开局内。"""
-        self.must(self.retreat_button, '没看到撤离')
-        self.must(lambda: not self.retreat_button(), '撤离点不动', act=lambda: self.tap(*COORD.ACTION_RETREAT))
+        self.must(self.retreat_button, '没找到「撤离」按钮')
+        self.must(lambda: not self.retreat_button(), '点「撤离」没有反应', act=lambda: self.tap(*COORD.ACTION_RETREAT))
         self.dev.sleep(1)
-        self.must(lambda: not self.in_run(), '撤离后一直在局内')
+        self.must(lambda: not self.in_run(), '撤离后仍在局内')
 
     def close_menu(self):
         self.dev.key('esc')
@@ -298,18 +298,18 @@ class MissionControl:
         """局内菜单 → 设置 → 其他 → 复位角色 → 确定，回到局内。回不到局内时返回 False。"""
         menu = self.open_menu()
         if menu['settings'] is None:
-            raise MissionStuck('局内菜单上没认出设置')
+            raise MissionStuck('局内菜单上认不出「设置」按钮')
         self.dev.click(menu['settings']['x'], menu['settings']['y'])
-        self.must(lambda: self.dev.read().first(SETTINGS, (0, 0, 0.15, 0.06), exact=True), '设置没有打开')
+        self.must(lambda: self.dev.read().first(SETTINGS, (0, 0, 0.15, 0.06), exact=True), '设置界面没有打开')
         name, region = OTHER_TAB_NAME
-        self.must(lambda: self.dev.read().first(name, region, exact=True), '切不到「其他」页签',
+        self.must(lambda: self.dev.read().first(name, region, exact=True), '无法切到「其他」页签',
                   act=lambda: (self.dev.click(*OTHER_TAB), self.dev.sleep(0.5)))
         button = self.dev.read().first(RESET_BUTTON)
         if button is None:
-            raise MissionStuck('「其他」里没有复位角色')
-        self.must(lambda: self.dev.read().first(RESET_ASK), '复位角色没有弹出确认',
+            raise MissionStuck('「其他」里没有「复位角色」')
+        self.must(lambda: self.dev.read().first(RESET_ASK), '点「复位角色」后没有出现确认弹窗',
                   act=lambda: self.dev.click(button['x'], button['y']))
-        self.must(lambda: not self.dev.read().first(RESET_ASK), '复位确认点不动',
+        self.must(lambda: not self.dev.read().first(RESET_ASK), '复位确认没有关闭',
                   act=self.press_confirm)
         return self.until(self.in_run, timeout=10)
 
@@ -328,6 +328,6 @@ class MissionControl:
             hit = S.detect_exit_confirm(self.dev.read(), None)
             confirm['item'] = hit[1]['confirm'] if hit else None
             return confirm['item'] is not None
-        self.must(asked, '放弃挑战后没有弹出确认')
-        self.must(lambda: S.detect_exit_confirm(self.dev.read(), None) is None, '确认结束点不动',
+        self.must(asked, '点「放弃挑战」后没有出现确认弹窗')
+        self.must(lambda: S.detect_exit_confirm(self.dev.read(), None) is None, '结束确认没有关闭',
                   act=lambda: confirm['item'] and self.dev.click(confirm['item']['x'], confirm['item']['y']))

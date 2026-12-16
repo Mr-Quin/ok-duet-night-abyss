@@ -40,12 +40,12 @@ class Preset:
             raise PresetError(f"预设 {self.name} 的开始块 {self.start} 不存在")
         for name, block in self.blocks.items():
             if name in ENDS:
-                raise PresetError(f"预设 {self.name} 的块不能叫 {name}")
+                raise PresetError(f"预设 {self.name} 的块名不能用 {name}")
             if block.get('do') not in self.kinds:
                 raise PresetError(f"预设 {self.name} 的块 {name} 的种类 {block.get('do')} 不存在")
             for outcome, nxt in (block.get('on') or {}).items():
                 if nxt not in self.blocks and nxt not in ENDS:
-                    raise PresetError(f"预设 {self.name} 的块 {name} 在 {outcome} 后去的 {nxt} 不存在")
+                    raise PresetError(f"预设 {self.name} 的块 {name} 在结果 {outcome} 后指向的 {nxt} 不存在")
 
     def args(self, block, settings):
         return {k: settings.get(v[1:]) if isinstance(v, str) and v.startswith('$') else v
@@ -59,13 +59,13 @@ class Preset:
             outcome = self.kinds[block['do']](run, **self.args(block, settings))
             nxt = (block.get('on') or {}).get(outcome)
             if nxt is None:
-                raise PresetError(f"预设 {self.name} 的块 {name} 报了 {outcome}，没写接下来去哪")
+                raise PresetError(f"预设 {self.name} 的块 {name} 返回 {outcome}，但没有配置接下来去哪")
             if nxt == FAILED:
                 raise PresetFailed(getattr(run, 'why', '') or f"{name}：{outcome}")
             if nxt in ENDS:
                 return nxt
             name = nxt
-        raise PresetError(f"预设 {self.name} 跳了 {MAX_STEPS} 次还没结束")
+        raise PresetError(f"预设 {self.name} 跳转超过 {MAX_STEPS} 次还没结束")
 
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'presets')

@@ -69,4 +69,4 @@ def checkpoint(task, slug, text, notify=False):
     try:
         evidence.record(slug, text, getattr(task, 'frame', None))
     except Exception as e:
-        task.log_info(f'记录检查点出错：{e}')
+        task.log_info(f'记录检查点失败：{e}')

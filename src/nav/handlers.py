@@ -35,7 +35,7 @@ def wait_in_run(nav):
     nav.state['run_waits'] = nav.state.get('run_waits', 0) + 1
     if nav.state['run_waits'] < MAX_RUN_WAITS:
         return None
-    raise NavError('局内等了很久也没有出现轮次弹窗或结算，不会自动放弃这一局')
+    raise NavError('局内长时间没有出现轮次弹窗或结算，不再自动放弃这一局')
 
 
 @graph.handler('round_dialog')
@@ -93,7 +93,7 @@ def on_dungeon(nav, scr, info):
         return False
     if info.get('mode') and not nav.state.get('menu_checked'):
         # 驱离这类关卡看不出打到哪了，打开局内菜单看一眼：「无奖励」就离开，否则等它打完
-        nav.log('  在%s里，看看局内菜单有没有奖励' % info['mode'])
+        nav.log('  在「%s」里，查看局内菜单有没有奖励' % info['mode'])
         nav.state.update(giving_up=True, menu_checked=True)
         nav.b.key('esc')
         return False
@@ -134,7 +134,7 @@ def on_notice(nav, scr, info):
 @graph.handler('letter_popup')
 def on_manual_popup(nav, scr, info):
     if info.get('before_run'):
-        nav.log('  关掉开局前的委托手册弹窗，还没开局')
+        nav.log('  关闭开局前的委托手册弹窗；还没开局')
         nav.b.key('esc')
         return False
     return wait_in_run(nav)
@@ -221,7 +221,7 @@ def on_start(nav, scr, info):
         (not g['mode'] or (info['mode'] and g['mode'] in info['mode']))
     if same_dungeon and g['lv'] and len(info['tiers']) > 1 and \
             not any(t['lv'] == g['lv'] for t in info['tiers']):
-        raise NavError('%s 没有 Lv.%d，可选 %s' % (info['mode'], g['lv'], [t['lv'] for t in info['tiers']]))
+        raise NavError('「%s」没有 Lv.%d，可选 %s' % (info['mode'], g['lv'], [t['lv'] for t in info['tiers']]))
     if ok is None:
         t = next(t for t in info['tiers'] if t['lv'] == g['lv'])
         nav.log('  选择 Lv.%d' % g['lv'])
@@ -245,7 +245,7 @@ def pick_letter_entry(nav, info):
     if entry is None:
         if g['column']:
             raise NotOffered(info['column'], g['mode'], [e['mode'] for e in info['entries']])
-        nav.log('  %s 不在 %s 栏' % (g['mode'], info['column']))
+        nav.log('  「%s」不在「%s」栏' % (g['mode'], info['column']))
         nav.b.key('esc')
         return False
     nav.log('  选择 %s' % entry['mode'])

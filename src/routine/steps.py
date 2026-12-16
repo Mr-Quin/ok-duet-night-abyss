@@ -138,14 +138,14 @@ def describe(s):
     if isinstance(s, Wait):
         if not s.until:
             return f'等待 {s.minutes} 分钟'
-        every = f'每 {s.every} 分钟' if s.every else '每次轮换后'
-        return f'等到 {_cond_text(s.until)}（{every}看一次，最多 {s.most} 分钟）'
+        every = f'每 {s.every} 分钟检查一次' if s.every else '每次轮换后'
+        return f'等到 {_cond_text(s.until)}（{every}，最多等 {s.most} 分钟）'
     if isinstance(s, Loop):
-        ends = [f'{s.times} 次' if s.times else '', f'{s.hours} 小时' if s.hours else '',
+        ends = [f'最多 {s.times} 次' if s.times else '', f'最多 {s.hours} 小时' if s.hours else '',
                 f'到 {s.until_time}' if s.until_time else '', _cond_text(s.until)]
         ends = [e for e in ends if e]
         return f'循环（{"，或 ".join(ends)}）' if ends else '循环（没有结束条件）'
-    return f'如果 {_cond_text(s.when)} → {s.then}'
+    return f'如果 {_cond_text(s.when)}，则 {s.then}'
 
 
 def _cond_text(cond):
@@ -155,12 +155,12 @@ def _cond_text(cond):
 def parse_steps(raw, specs, presets=None):
     """检查并解析存下来的步骤，specs 是 {类名: TaskSpec}，presets 是 {预设名: PresetSpec}。同一个任务可以出现好几次。"""
     if not isinstance(raw, dict):
-        raise StepError('流程格式不对：应该是一个字典')
+        raise StepError('流程格式不对：应为字典')
     if raw.get('version') not in (1, VERSION):
-        raise StepError(f'流程版本 {raw.get("version")!r} 不认识，只认 1 和 {VERSION}')
+        raise StepError(f'流程版本 {raw.get("version")!r} 不认识，只支持 1 和 {VERSION}')
     items = raw.get('steps')
     if not isinstance(items, list):
-        raise StepError('流程格式不对：steps 应该是列表')
+        raise StepError('流程格式不对：steps 应为列表')
     known = _Known(specs, presets or {})
     steps = _parse_list(items, known, '', 0)
     _check_letter_facts(steps, known.presets)
@@ -180,7 +180,7 @@ def _parse_list(items, known, prefix, depth):
 def _parse_item(label, item, known, depth):
     where = f'第 {label} 步'
     if not isinstance(item, dict):
-        raise StepError(f'{where}格式不对：应该是字典，要有 task、preset、check、wait、loop 或 if')
+        raise StepError(f'{where}格式不对：应为字典，且要有 task、preset、check、wait、loop 或 if')
     if 'task' in item:
         return _parse_step(where, item, known.specs)
     if 'preset' in item:
@@ -198,9 +198,9 @@ def _parse_item(label, item, known, depth):
         if then not in ACTIONS:
             raise StepError(f'{where}：「如果」之后做什么 {then!r} 认不出，只能是{"、".join(ACTIONS)}')
         if then != END and depth == 0:
-            raise StepError(f'{where}：{then}只能放在循环里')
+            raise StepError(f'{where}：「{then}」只能放在循环里')
         return If(_parse_cond(where, item['if']), then)
-    raise StepError(f'{where}：认不出这一步，要有 task、preset、check、wait、loop 或 if')
+    raise StepError(f'{where}：认不出这一步；要有 task、preset、check、wait、loop 或 if')
 
 
 def _parse_step(where, item, specs):
@@ -209,9 +209,9 @@ def _parse_step(where, item, specs):
         raise StepError(f'{where}格式不对：要有 task')
     spec = specs.get(name)
     if spec is None:
-        raise StepError(f'{where}：没有任务 {name}')
+        raise StepError(f'{where}：找不到任务 {name}')
     if name not in ALLOWED and not spec.in_routine:
-        raise StepError(f'{where}：{spec.title} 还不能放进流程')
+        raise StepError(f'{where}：{spec.title} 还不支持放进流程')
     return Step(name, _overrides(where, item, spec))
 
 
@@ -219,10 +219,10 @@ def _parse_preset(where, item, known):
     name = item['preset']
     preset = known.presets.get(name) if isinstance(name, str) else None
     if preset is None:
-        raise StepError(f'{where}：没有预设 {name!r}')
+        raise StepError(f'{where}：找不到预设 {name!r}')
     spec = known.specs.get(preset.host)
     if spec is None:
-        raise StepError(f'{where}：预设 {name} 要用任务 {preset.host} 来跑，没有这个任务')
+        raise StepError(f'{where}：预设 {name} 由任务 {preset.host} 跑，但找不到这个任务')
     return PresetStep(name, _overrides(where, item, spec))
 
 
@@ -231,13 +231,13 @@ def _overrides(where, item, spec):
     if overrides is None:
         overrides = {}
     if not isinstance(overrides, dict):
-        raise StepError(f'{where} {spec.title}：overrides 应该是字典')
+        raise StepError(f'{where} {spec.title}：overrides 应为字典')
     return {key: _check_value(where, spec, key, value) for key, value in overrides.items()}
 
 
 def _parse_wait(where, raw):
     if not isinstance(raw, dict):
-        raise StepError(f'{where}：等待的设置应该是字典')
+        raise StepError(f'{where}：等待的设置应为字典')
     minutes = _count(where, raw, 'minutes', '等几分钟')
     until = raw.get('until')
     if bool(minutes) == bool(until):
@@ -247,9 +247,9 @@ def _parse_wait(where, raw):
     cond = _parse_cond(where, until)
     others = [name for name, _ in cond if name not in LETTER_FACTS]
     if others:
-        raise StepError(f'{where}：等待只能等委托密函里看得到的（{"、".join(LETTER_FACTS)}），'
-                        f'不能等{"、".join(others)}')
-    most = _count(where, raw, 'most', '最多等几分钟')
+        raise StepError(f'{where}：等待条件只能用委托密函里的（{"、".join(LETTER_FACTS)}），'
+                        f'不能用{"、".join(others)}')
+    most = _count(where, raw, 'most', '最多等多少分钟')
     if not most:
         raise StepError(f'{where}：等条件时要给最多等几分钟')
     return Wait(until=cond, every=_count(where, raw, 'every', '隔几分钟看一次'), most=most)
@@ -258,9 +258,9 @@ def _parse_wait(where, raw):
 def _parse_loop(label, where, item, known, depth):
     raw = item['loop']
     if not isinstance(raw, dict):
-        raise StepError(f'{where}：循环的设置应该是字典')
+        raise StepError(f'{where}：循环的设置应为字典')
     if depth >= MAX_LOOP_DEPTH:
-        raise StepError(f'{where}：循环最多套两层')
+        raise StepError(f'{where}：循环最多嵌套两层')
     until_time = raw.get('until_time') or ''
     if until_time and not (isinstance(until_time, str) and re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', until_time)):
         raise StepError(f'{where}：结束时间 {until_time!r} 应该是 HH:MM，比如 06:00')
@@ -270,7 +270,7 @@ def _parse_loop(label, where, item, known, depth):
     until = _parse_cond(where, raw['until']) if raw.get('until') else ()
     items = item.get('steps')
     if not isinstance(items, list) or not items:
-        raise StepError(f'{where}：循环里面没有步骤')
+        raise StepError(f'{where}：循环里没有步骤')
     steps = tuple(_parse_list(items, known, f'{label}.', depth + 1))
     return Loop(steps, times=times, hours=hours, until_time=until_time, until=until)
 
@@ -278,20 +278,20 @@ def _parse_loop(label, where, item, known, depth):
 def _count(where, raw, key, title):
     value = raw.get(key, 0) or 0
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
-        raise StepError(f'{where}：{title}应该是不小于 0 的整数，给的是 {value!r}')
+        raise StepError(f'{where}：{title}应为不小于 0 的整数，现在是 {value!r}')
     return value
 
 
 def _parse_cond(where, raw):
     if not isinstance(raw, list) or not raw:
-        raise StepError(f'{where}：条件应该是至少一项的列表')
+        raise StepError(f'{where}：条件应为非空列表')
     cond = []
     for pair in raw:
         if not isinstance(pair, (list, tuple)) or len(pair) != 2:
-            raise StepError(f'{where}：条件 {pair!r} 应该是 [名字, 值]')
+            raise StepError(f'{where}：条件 {pair!r} 应为 [条件名, 值]')
         name, value = pair
         if name not in FACTS:
-            raise StepError(f'{where}：条件 {name!r} 认不出，只有{"、".join(FACTS)}')
+            raise StepError(f'{where}：条件名 {name!r} 认不出，只能是{"、".join(FACTS)}')
         if value not in FACTS[name]:
             raise StepError(f'{where}：条件「{name}」的值 {value!r} 不对，只能是{"、".join(FACTS[name])}')
         cond.append((name, value))
@@ -315,14 +315,13 @@ def _check_letter_facts(steps, presets):
         cond = s.when if isinstance(s, If) else s.until if isinstance(s, Loop) else ()
         for name, _ in cond:
             if name in LETTER_FACTS:
-                raise StepError(f'条件「{name}」要看了委托密函才知道，流程里没有步骤会读委托密函：'
-                                f'加一个检查委托密函，或者自动夜航手册')
+                raise StepError(f'条件「{name}」要先看委托密函才知道；流程里需要先加「检查委托密函」或「自动夜航手册」')
 
 
 def _check_value(where, spec, key, value):
     where = f'{where} {spec.title} 的「{key}」'
     if key not in spec.defaults:
-        raise StepError(f'{where}：这个任务没有这项设置')
+        raise StepError(f'{where}：这个任务没有设置「{key}」')
     default = spec.defaults[key]
     # bool 是 int 的子类，要先单独判断
     if isinstance(default, bool):
@@ -335,12 +334,12 @@ def _check_value(where, spec, key, value):
     else:
         ok = isinstance(value, type(default))
     if not ok:
-        raise StepError(f'{where}：应该是 {type(default).__name__}，给的是 {value!r}')
+        raise StepError(f'{where}：应为 {type(default).__name__}，现在是 {value!r}')
     type_spec = spec.types.get(key) or {}
     options = type_spec.get('options')
     if options is not None and value not in options:
         raise StepError(f'{where}：{value!r} 不在可选项里（{"、".join(map(str, options))}）')
     low, high = type_spec.get('min'), type_spec.get('max')
     if low is not None and value < low or high is not None and value > high:
-        raise StepError(f'{where}：{value!r} 超出范围 {low} 到 {high}')
+        raise StepError(f'{where}：{value!r} 超出 {low} 到 {high}')
     return value
