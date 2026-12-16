@@ -171,6 +171,16 @@ class TestRunBlocks(unittest.TestCase):
         self.game = FakeGame(self.clock, boards)
         return run_steps(self.routine, steps, tasks, keep_going=keep_going, game=self.game, clock=self.clock)
 
+    def test_a_check_says_what_it_saw(self):
+        results = self.run_blocks([Check()], {}, boards=(has(False, left=False),))
+        self.assertEqual(results[0].line(), '第 1 步 检查委托密函：没有无尽委托，密函用完了')
+
+    def test_conditions_read_as_words(self):
+        from src.routine.steps import describe
+        self.assertEqual(describe(If((('上一步结果', '跳过'),), '下一轮')), '如果上一步跳过了，则下一轮')
+        self.assertEqual(describe(Loop((), hours=10, until=NO_LETTERS)), '循环（最多 10 小时，或密函用完了）')
+        self.assertEqual(describe(Wait(until=OFFERED, most=70)), '等到有无尽委托（每次轮换后检查，最多等 70 分钟）')
+
     def test_loop_runs_the_given_number_of_times(self):
         daily = FakeChild('日常领奖')
         results = self.run_blocks([Loop((Step('Daily'),), times=3)], {'Daily': daily})

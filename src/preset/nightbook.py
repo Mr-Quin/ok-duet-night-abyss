@@ -7,7 +7,7 @@ from src.nav import screens as S
 from src.nav import text_zh as T
 from src.preset.graph import load
 from src.routine.steps import ENDLESS, LETTERS_LEFT, RESULT
-from src.run.loop import Job, JobStopped, UnsupportedMission
+from src.run.loop import Job, JobStopped, UnsupportedMission, outcome_text
 
 SOURCES = ["夜航手册", "委托 扼守", "委托密函"]
 BOOK_LEVELS = S.LEVELS
@@ -35,6 +35,7 @@ class Run:
     why: str = ''
     not_offered: object = None
     started: float = field(default=None)
+    played: list = field(default_factory=list)
 
     def __post_init__(self):
         if self.started is None:
@@ -68,10 +69,25 @@ def describe(target):
     return f"委托「{target.mode}」Lv.{target.lv}"
 
 
+def summarize(settings):
+    """这些设置会去打什么、打多少，一行说完。"""
+    job = job_from(settings)
+    text = f"{describe(job.target)}，每局 {job.rounds} 轮，" + (f"打 {job.runs} 局" if job.runs else "一直打")
+    if isinstance(job.target, Letter) and settings.get("没有密函就跳过"):
+        text += "，没有就跳过"
+    return text
+
+
+def outcome(run):
+    return outcome_text([r for loop in run.played for r in getattr(loop, 'runs', ())])
+
+
 def play(run, 中途领奖=True):
     target = run.job.target
     try:
-        run.loop(run.job, run.claim if 中途领奖 else None).run()
+        loop = run.loop(run.job, run.claim if 中途领奖 else None)
+        run.played.append(loop)
+        loop.run()
     except NotOffered as e:
         run.not_offered = e
         return '没有委托'
