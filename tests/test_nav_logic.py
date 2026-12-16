@@ -130,7 +130,7 @@ class TestStuck(unittest.TestCase):
 
     def test_input_that_never_works_is_reported(self):
         nav = Navigator(SwallowingBackend(swallowed=99), World(), log=lambda msg: None, atlas={})
-        with self.assertRaisesRegex(NavError, '一直在重复'):
+        with self.assertRaisesRegex(NavError, '一直重复'):
             nav.run()
 
 

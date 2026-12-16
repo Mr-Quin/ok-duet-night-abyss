@@ -54,18 +54,18 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             "打完领奖": True,
         })
         self.config_description.update({
-            "来源": "夜航手册的一行、委托页的「扼守/无尽」，或委托密函一栏里的无尽委托",
-            "等级": "委托 扼守 只有 Lv.40 到 Lv.80",
-            "第几个": "夜航手册这个等级里从上往下第几行",
-            "密函": "委托密函的哪一栏；进这一栏里的无尽委托（扼守/无尽、探险/无尽），密函每小时轮换；任意就是还有密函、有这个委托的第一栏",
-            "密函委托": "这一栏有好几个无尽委托时进哪个；任意就是排在最上面的",
-            "没有密函就跳过": "委托密函的密函用完了、或者现在没有要找的委托时不算失败，直接结束这个任务，流程接着跑下一步",
-            "等委托最多几小时": "委托密函现在没有要找的委托时，回大世界等整点轮换后再看，最多等这么多小时；0 为不等",
-            "每局轮次": "扼守每局打几轮后结算。大于 1 时交给游戏自带的自动轮次；为 1 时关掉自动轮次，打完第一轮就撤离",
-            "刷几次": "一共进本几次，打完回到大世界；0 为不限",
-            "打完领奖": "一局打完（最多半小时一次）和全部打完后，领历练、协会、吟游诗集带红点的奖励",
-            "超时时间": "扼守一个波次、驱离一整局超过这么多秒就放弃重开",
-            "挂机模式": "驱离开局时怎么处理站位",
+            "来源": "选择从哪里进：夜航手册的某一行、委托页的「扼守/无尽」，或委托密函里的无尽委托",
+            "等级": "选「委托 扼守」时只有 Lv.40 到 Lv.80",
+            "第几个": "夜航手册当前等级里从上往下第几行",
+            "密函": "进哪一栏的委托密函；「任意」选还有密函且有这个委托的第一栏，密函每小时轮换",
+            "密函委托": "同一栏里有几个无尽委托时选哪个；「任意」选最上面的一个",
+            "没有密函就跳过": "密函用完或暂时没有要找的委托时，不算失败；结束这个任务，流程继续下一步",
+            "等委托最多几小时": "没有要找的委托时，回大世界等整点轮换，最多等这么多小时；0 为不等",
+            "每局轮次": "每局打几轮后结算。大于 1 时开游戏自动轮次；为 1 时关掉，打完第一轮就撤离",
+            "刷几次": "一共打几局，打完回大世界；0 为不限",
+            "打完领奖": "领历练、协会、吟游诗集带红点的奖励：每局打完后领（最多每半小时一次），全部打完再领一次",
+            "超时时间": "扼守一个波次或驱离一整局超过这个秒数，就放弃重开",
+            "挂机模式": "驱离、驱逐和避险开局怎么站位",
         })
         self.config_type["来源"] = {"type": "drop_down", "options": SOURCES}
         self.config_type["密函"] = {"type": "drop_down", "options": list(T.LETTER_COLUMNS) + [ANY_COLUMN]}
@@ -88,7 +88,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         self.set_check_monthly_card()
         self.load_char()
         job = job_from(self.config)
-        self.log_info(f"导航到{describe(job.target)}")
+        self.log_info(f"导航到 {describe(job.target)}")
         run = Run(job, self.nav,
                   lambda job, between_runs: RunLoop(self, self.nav, job, between_runs=between_runs,
                                                     stops=(TaskDisabledException,)),
@@ -103,7 +103,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         try:
             Claimer(self.nav, log=self.log_info).run(CLAIM_PAGES)
         except NavError as e:
-            self.log_info(f"领奖没成功（{e}），接着刷")
+            self.log_info(f"领奖没成功（{e}），继续跑")
 
 
 def report(task, facts):

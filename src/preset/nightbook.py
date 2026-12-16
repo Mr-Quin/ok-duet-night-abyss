@@ -64,8 +64,8 @@ def describe(target):
     if isinstance(target, Nightbook):
         return f"夜航手册 Lv.{target.level} 第 {target.row + 1} 行"
     if isinstance(target, Letter):
-        return f"委托密函 {target.column or ANY_COLUMN} 栏的{letter_name(target.mode)}"
-    return f"委托 {target.mode} Lv.{target.lv}"
+        return f"委托密函「{target.column or ANY_COLUMN}」栏的{letter_name(target.mode)}"
+    return f"委托「{target.mode}」Lv.{target.lv}"
 
 
 def play(run, 中途领奖=True):
@@ -76,17 +76,17 @@ def play(run, 中途领奖=True):
         run.not_offered = e
         return '没有委托'
     except NoLetters as e:
-        run.why = f"委托密函 {e}"
+        run.why = f"委托密函{e}"
         run.report({LETTERS_LEFT: '否'})
         return '密函用完'
     except NoSuchEntry as e:
-        run.why = f"夜航手册 Lv.{e.level} 现在只有 {len(e.names)} 行，选的是第 {target.row + 1} 行"
+        run.why = f"夜航手册 Lv.{e.level} 现在只有 {len(e.names)} 行，没有第 {target.row + 1} 行"
         return '没有这一行'
     except UnsupportedMission as e:
-        run.why = f"{describe(target)}是「{e.mode}」，现在只支持扼守、驱离、驱逐、避险和探险"
+        run.why = f"{describe(target)}是「{e.mode}」；目前只支持扼守、驱离、驱逐、避险和探险"
         return '不支持'
     except JobStopped as e:
-        run.why = f"{describe(target)}{e}"
+        run.why = f"{describe(target)}：{e}"
         return '停下'
     except NavError as e:
         run.why = f"自动导航失败：{e}"
@@ -102,13 +102,13 @@ def wait_for_rotation(run, 最多几小时=0):
     wait = LETTER_ROTATION - run.clock() % LETTER_ROTATION + ROTATION_GRACE
     # 没有一栏还有密函时，轮换了也进不去
     if e.offered and run.clock() + wait <= deadline:
-        run.checkpoint('letters-wait', f"委托密函现在没有{letter_name(e.mode)}（有 {e.offered}），"
-                                       f"等 {round(wait / 60)} 分钟轮换后再看")
+        run.checkpoint('letters-wait', f"委托密函现在没有{letter_name(e.mode)}（当前有 {e.offered}），"
+                                       f"等 {round(wait / 60)} 分钟轮换后再检查")
         run.nav.go(World())
         run.sleep(wait)
         return '轮换了'
-    run.why = (f"委托密函 {e.column or ANY_COLUMN} 栏现在没有{letter_name(e.mode)}（有 {e.offered}），"
-               f"密函每小时轮换，过会儿再试")
+    run.why = (f"委托密函「{e.column or ANY_COLUMN}」栏现在没有{letter_name(e.mode)}（当前有 {e.offered}），"
+               f"密函每小时轮换，稍后再试")
     seen = {LETTERS_LEFT: '是' if e.offered else '否'}
     if e.mode == T.ENDLESS and e.column is None:
         seen[ENDLESS] = '否'
@@ -120,7 +120,7 @@ def no_letters(run, 跳过=False):
     if not 跳过:
         return '不跳过'
     run.report({RESULT: '跳过'})
-    run.checkpoint('letters-skipped', f"{run.why}，跳过")
+    run.checkpoint('letters-skipped', f"{run.why}，已跳过")
     return '跳过'
 
 

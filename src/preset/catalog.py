@@ -14,6 +14,6 @@ def presets():
             continue
         raw = read(file)
         if raw.get('host') not in KINDS:
-            raise PresetError(f"预设 {file} 的任务 {raw.get('host')} 跑不了预设")
+            raise PresetError(f"预设 {file} 指定的任务 {raw.get('host')} 不能跑预设")
         found[raw['name']] = Preset(raw, KINDS[raw['host']])
     return found

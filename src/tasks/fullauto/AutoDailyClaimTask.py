@@ -25,7 +25,7 @@ class AutoDailyClaimTask(BaseDNATask):
             "历练": "备忘手记的每日任务和完成度奖励",
             "协会": "每日、每周考察和本周个人活跃宝箱",
             "吟游诗集": "见闻报酬和装订报酬",
-            "声名": "惠赠里能提交的委托，会交出需求物品，每个已激活的地区都交",
+            "声名": "惠赠中可提交的委托；会交出所需物品，每个已激活地区都会提交",
         })
 
     def run(self):
@@ -40,4 +40,4 @@ class AutoDailyClaimTask(BaseDNATask):
             claimed = Claimer(nav, log=self.log_info).run(names)
         except NavError as e:
             raise Exception(f"自动导航失败：{e}")
-        checkpoint(self, 'claims', f"领完了：{'、'.join(claimed) or '没有可领的'}", notify=True)
+        checkpoint(self, 'claims', f"领奖完成：{'、'.join(claimed) or '没有可领的'}", notify=True)

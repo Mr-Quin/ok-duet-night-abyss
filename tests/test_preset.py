@@ -193,17 +193,17 @@ class TestNightbook(unittest.TestCase):
         book = Book(ENDLESS, NoLetters(None), settings={'没有密函就跳过': True})
         self.assertEqual(book.play(), '跳过')
         self.assertEqual(book.facts, {'密函还有': '否', '上一步结果': '跳过'})
-        self.assertEqual(book.checkpoints, ['委托密函 各栏的密函都用完了，跳过'])
+        self.assertEqual(book.checkpoints, ['委托密函各栏的密函都用完了，已跳过'])
         self.assertEqual(book.claims, 0)
 
     def test_running_out_of_letters_fails_with_the_reason(self):
-        with self.assertRaisesRegex(PresetFailed, '^委托密函 角色 栏的密函用完了$'):
+        with self.assertRaisesRegex(PresetFailed, '^委托密函「角色」栏的密函用完了$'):
             Book(Letter(T.ENDLESS, column='角色'), NoLetters('角色')).play()
 
     def test_other_stops_fail_with_a_reason_naming_the_target(self):
-        cases = ((NoSuchEntry(60, 4, ['甲', '乙']), Nightbook(60, 4), '夜航手册 Lv.60 现在只有 2 行，选的是第 5 行'),
+        cases = ((NoSuchEntry(60, 4, ['甲', '乙']), Nightbook(60, 4), '夜航手册 Lv.60 现在只有 2 行，没有第 5 行'),
                  (UnsupportedMission('勘察/无尽'), Nightbook(30, 0), '夜航手册 Lv.30 第 1 行是「勘察/无尽」'),
-                 (GaveUpTooOften('连续放弃了 3 局，先停下'), Mission(B.MODE, lv=60), '委托 扼守/无尽 Lv.60连续放弃了 3 局'),
+                 (GaveUpTooOften('连续放弃 3 局，先停止'), Mission(B.MODE, lv=60), '委托「扼守/无尽」Lv.60：连续放弃 3 局，先停止'),
                  (NavError('没找到委托'), Nightbook(30, 0), '自动导航失败：没找到委托'))
         for error, target, why in cases:
             with self.subTest(why=why), self.assertRaisesRegex(PresetFailed, why):

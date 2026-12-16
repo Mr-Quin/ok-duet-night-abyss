@@ -89,7 +89,7 @@ def open_menu_tile(nav, scr, here, nxt, info):
     if not tile:
         if nav.wait(3) is None:
             return None
-        raise NavError('主菜单上没有 %s' % nxt[1])
+        raise NavError('主菜单上找不到「%s」' % nxt[1])
     nav.log('  打开 %s' % nxt[1])
     nav.b.click(tile[0]['x'], tile[0]['y'] - 0.04)
     return False
@@ -242,7 +242,7 @@ def select_level(nav, scr, info, book, st):
         return False
     top, bottom = S.LEVEL_VISIBLE
     if not top <= y <= bottom:
-        nav.log('  Lv.%d 不在可见范围（y=%.2f），滚动' % (book, y))
+        nav.log('  Lv.%d 不在可见范围内（y=%.2f），滚动' % (book, y))
         scroll_levels(nav, -NOTCHES_PER_ROW if y > bottom else NOTCHES_PER_ROW)
         st.pop('level', None)
         st.pop('levels', None)
@@ -295,14 +295,14 @@ def learn_rows(nav, scr, info, book, st):
         if st.get('at_top') and (st.get('top_read') is None or align(st['top_read'], names) != 0):
             # 一次滚动只挪几行，长列表要一直往上滚，滚了也不变才是到顶了
             st['top_read'] = names
-            nav.log('  继续往上滚，现在第一行是 %s' % names[0])
+            nav.log('  继续向上滚动，第一行是 %s' % names[0])
             scroll_list(nav, TO_TOP_NOTCHES)
             return False
         st['names'], st['offset'] = list(names), 0
     elif st['offset'] is not None:
         offset = align(st['names'], names)
         if offset is None:
-            nav.log('  对不上已经看到的行 %s，重新从顶部数' % names)
+            nav.log('  和已记录的行对不上：%s，重新从顶部数' % names)
             restart_rows(st)
             return False
         st['offset'] = offset
@@ -342,7 +342,7 @@ def open_row(nav, scr, info, book, st):
             raise NoSuchEntry(book, row, st['names'])
         st['seen'].append(tuple(names))
         rows = 1 if isinstance(row, str) else min(BOOK_SCROLL_ROWS, max(1, row - st['offset'] - len(listed) + 1))
-        nav.log('  第 %r 行不在 %s 中，向下滚动 %d 行' % (row, names, rows))
+        nav.log('  第 %r 行不在 %s，向下滚动 %d 行' % (row, names, rows))
         scroll_list(nav, -NOTCHES_PER_ROW * rows - 2 * repeats)
         return False
     nav.log('  第 %r 行 -> %s' % (row, names[idx]))

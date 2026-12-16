@@ -133,9 +133,9 @@ class RunLoop:
                     raise
                 except Exception as e:
                     self.failures += 1
-                    checkpoint(self.task, f'run{self.runs_done + 1}-{state}-error', f"{state} 处理出错（{e}）")
+                    checkpoint(self.task, f'run{self.runs_done + 1}-{state}-error', f"{state} 处理出错：{e}")
                     if self.failures >= MAX_FAILURES:
-                        raise JobStopped(f"{state} 连着出错 {self.failures} 次（{e}），先停下") from e
+                        raise JobStopped(f"{state} 连续出错 {self.failures} 次：{e}，先停止") from e
                     self.task.log_info("重新导航到关卡")
                     self.enter()
             self.task.sleep(0.1)
@@ -150,7 +150,7 @@ class RunLoop:
             except NavError as e:
                 if attempt == MAX_FAILURES - 1:
                     raise
-                self.task.log_info(f"导航出错（{e}），回大世界重来")
+                self.task.log_info(f"导航出错（{e}），回大世界后重试")
                 self.nav.go(World())
 
     def done(self):
@@ -177,15 +177,15 @@ class RunLoop:
         self.fought = self.live
 
     def gave_up(self):
-        checkpoint(self.task, f'run{self.runs_done + 1}-gave-up', f"第 {self.runs_done + 1} 局放弃，打完 {self.rounds_seen} 轮")
+        checkpoint(self.task, f'run{self.runs_done + 1}-gave-up', f"第 {self.runs_done + 1} 局放弃，已打完 {self.rounds_seen} 轮")
         self.live = False
         # 打完过轮次的局奖励已经到手，只有一轮都没打完就放弃的才算连续失败
         self.give_ups = 0 if self.rounds_seen else self.give_ups + 1
         if self.give_ups >= MAX_GIVE_UPS:
-            raise GaveUpTooOften(f"连续放弃了 {self.give_ups} 局，先停下")
+            raise GaveUpTooOften(f"连续放弃 {self.give_ups} 局，先停止")
         self.give_ups_since_result += 1
         if self.give_ups_since_result >= MAX_GIVE_UPS_WITHOUT_RESULT:
-            raise GaveUpTooOften(f"放弃了 {self.give_ups_since_result} 局，一局都没打到结算，先停下")
+            raise GaveUpTooOften(f"上次结算后已放弃 {self.give_ups_since_result} 局，先停止")
         # 放弃后回到手册或大世界，不会回开始界面，等加载完就重新进关卡
         def left():
             state = self.nav.where()
@@ -207,7 +207,7 @@ class RunLoop:
         self.task.info_set("当前轮次", self.rounds_seen)
         self.behaviour.next_round()
         checkpoint(self.task, f'run{self.runs_done + 1}-round{self.rounds_seen}',
-                   f"第 {self.runs_done + 1} 局第 {self.rounds_seen} 轮打完")
+                   f"第 {self.runs_done + 1} 局第 {self.rounds_seen} 轮已完成")
 
     def game_goes_on(self, now):
         """开着自动轮次时，轮次之间的画面先留给游戏自己继续，停太久才自己处理。"""
@@ -218,7 +218,7 @@ class RunLoop:
         if not self.due(now) or self.game_goes_on(now):
             return
         checkpoint(self.task, f'run{self.runs_done + 1}-leave',
-                   "轮次弹窗一直没自动继续，撤离" if self.hands_off else f"打完 {self.rounds_seen} 轮，撤离")
+                   "轮次弹窗没有自动继续，撤离" if self.hands_off else f"已打完 {self.rounds_seen} 轮，撤离")
         self.mission.retreat()
         self.left = True
         self.acted(now)
@@ -262,13 +262,13 @@ class RunLoop:
         self.live = False
         if self.mission.lost():
             checkpoint(self.task, f'run{self.runs_done + 1}-lost',
-                       f"第 {self.runs_done + 1} 局输了，打完 {self.rounds_seen} 轮")
-            raise RunLost(f"第 {self.runs_done + 1} 局输了（游戏显示再接再厉），打完 {self.rounds_seen} 轮")
+                       f"第 {self.runs_done + 1} 局失败，已打完 {self.rounds_seen} 轮")
+            raise RunLost(f"第 {self.runs_done + 1} 局失败（游戏显示「再接再厉」），已打完 {self.rounds_seen} 轮")
         self.runs_done += 1
         self.give_ups = 0
         self.give_ups_since_result = 0
         checkpoint(self.task, f'run{self.runs_done}-done',
-                   f"第 {self.runs_done} 局结算，已完成 {self.runs_done}/{self.job.runs or '不限'} 次，打完 {self.rounds_seen} 轮")
+                   f"第 {self.runs_done} 局结算，完成 {self.runs_done}/{self.job.runs or '不限'} 次，共打完 {self.rounds_seen} 轮")
 
     def on_start(self, now):
         # 到了开始界面说明上一局已经结束，结算界面没看到也一样，不然下一局会跳过 begin
@@ -304,6 +304,6 @@ class RunLoop:
                 self.finish_run()
                 if self.done():
                     return True
-            checkpoint(self.task, f'run{self.runs_done + 1}-stalled', f"停在认不出的画面 {STALL_SECONDS} 秒，重新导航到关卡")
+            checkpoint(self.task, f'run{self.runs_done + 1}-stalled', f"认不出的画面停了 {STALL_SECONDS} 秒，重新导航到关卡")
             self.enter()
             self.renavigated_at = self.clock()

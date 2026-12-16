@@ -36,7 +36,7 @@ class StepResult:
 
     def line(self):
         if not self.ok:
-            return f'第 {self.index} 步 {self.title}：失败，{self.error}'
+            return f'第 {self.index} 步 {self.title}失败：{self.error}'
         return f'第 {self.index} 步 {self.title}：' + ('跳过' if self.outcome == SKIPPED else '完成')
 
 
@@ -144,7 +144,7 @@ class _Run:
 
     def check(self):
         self.facts.update(self.game.letters())
-        self.routine.log_info(f'委托密函：{ENDLESS} {self.facts[ENDLESS]}，{LETTERS_LEFT} {self.facts[LETTERS_LEFT]}')
+        self.routine.log_info(f'委托密函：有无尽委托 {self.facts[ENDLESS]}，还有密函 {self.facts[LETTERS_LEFT]}')
 
     def wait(self, step, deadline):
         limit = deadline or float('inf')
@@ -159,9 +159,9 @@ class _Run:
             now = self.clock()
             later = now + step.every * 60 if step.every else now - now % ROTATION + ROTATION + ROTATION_GRACE
             if later > end:
-                self.routine.log_info('等到上限了，条件还没满足')
+                self.routine.log_info('等到了上限，条件还没满足')
                 return SKIPPED
-            self.routine.log_info(f'条件还没满足，{clock_text(later)} 再看')
+            self.routine.log_info(f'条件还没满足，{clock_text(later)} 再检查')
             self.sleep_until(later)
 
     def sleep_until(self, when):
@@ -178,11 +178,11 @@ class _Run:
         rounds = 0
         while True:
             if step.times and rounds >= step.times:
-                why = f'跑满 {step.times} 次'
+                why = f'已循环 {step.times} 次'
             elif end is not None and self.clock() >= end:
-                why = '到时间了'
+                why = '到了结束时间'
             elif step.until and self.met(step.until):
-                why = '结束条件满足了'
+                why = '结束条件已满足'
             else:
                 rounds += 1
                 checkpoint(self.routine, f'step{label}-round{rounds}', f'第 {label} 步循环第 {rounds} 次')
@@ -195,12 +195,12 @@ class _Run:
                     break
                 continue
             break
-        checkpoint(self.routine, f'step{label}-end', f'第 {label} 步循环结束：{why}，跑了 {rounds} 次')
+        checkpoint(self.routine, f'step{label}-end', f'第 {label} 步循环结束：{why}，共 {rounds} 次')
 
     def decide(self, step, label):
         if not self.met(step.when):
             return
-        checkpoint(self.routine, f'step{label}-if', f'第 {label} 步：条件满足，{step.then}')
+        checkpoint(self.routine, f'step{label}-if', f'第 {label} 步：条件满足，执行 {step.then}')
         raise {BREAK: _Break, NEXT_ROUND: _NextRound, END: _End}[step.then]()
 
     def met(self, cond):

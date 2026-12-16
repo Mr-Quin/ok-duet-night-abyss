@@ -94,13 +94,13 @@ class TestStart(unittest.TestCase):
 
     def test_a_start_button_that_does_nothing_is_stuck(self):
         game = FakeGame(START)
-        with self.assertRaisesRegex(M.MissionStuck, '点了开始'):
+        with self.assertRaisesRegex(M.MissionStuck, '已点「开始」'):
             control(game).start()
         self.assertGreater(len(game.taps), 1)
 
     def test_no_start_button_at_all_is_stuck_without_clicking(self):
         game = FakeGame(())
-        with self.assertRaisesRegex(M.MissionStuck, '没看到开始'):
+        with self.assertRaisesRegex(M.MissionStuck, '没看到「开始」'):
             control(game).start()
         self.assertEqual(game.taps, [])
 
@@ -154,7 +154,7 @@ class TestLetter(unittest.TestCase):
 
     def test_waiting_for_the_player_clicks_nothing(self):
         game = FakeGame(LETTER)
-        with self.assertRaisesRegex(M.MissionStuck, '没人选密函'):
+        with self.assertRaisesRegex(M.MissionStuck, '等待手动选择密函超时'):
             control(game, 自动处理密函=M.LETTER_HANDLE_WAIT_USER).letter()
         self.assertEqual(game.taps, [])
         self.assertGreaterEqual(game.now, M.USER_WAIT)
@@ -209,7 +209,7 @@ class TestRetreatAndResult(unittest.TestCase):
 
     def test_a_retreat_that_keeps_the_run_going_is_stuck(self):
         game = FakeGame(DIALOG + IN_RUN, {at(COORD.ACTION_RETREAT): IN_RUN})
-        with self.assertRaisesRegex(M.MissionStuck, '一直在局内'):
+        with self.assertRaisesRegex(M.MissionStuck, '仍在局内'):
             control(game).retreat()
 
     def test_a_lost_run_says_try_again(self):

@@ -125,7 +125,7 @@ class Navigator:
         if on is not None:
             step = graph.find_edge(here, path[on + 1])
             if step is None:
-                raise NavError('没有从 %s 到 %s 的路' % (here, path[on + 1]))
+                raise NavError('没有从 %s 到 %s 的路线' % (here, path[on + 1]))
             return step(self, scr, here, path[on + 1], info)
         for group, move in graph.SIDEWAYS:
             target = next((n for n in path if n[0] in group), None) if here[0] in group else None
@@ -142,7 +142,7 @@ class Navigator:
             self.step_log, self.b.sent = [], []
             result = self.step()
             if result:
-                self.log('%d 步到达' % k)
+                self.log('已到达，用了 %d 步' % k)
                 return True
             if result is None:
                 waits += 1
@@ -154,7 +154,7 @@ class Navigator:
             state = self.seen_now + (tuple(self.b.sent),)
             seen[state] = seen.get(state, 0) + 1
             if seen[state] > MAX_REPEATS:
-                raise NavError('一直在重复：%s' % ' / '.join(self.step_log))
+                raise NavError('一直重复：%s' % ' / '.join(self.step_log))
             self.b.settle(before)
             if seen[state] >= 2:
                 # 游戏卡顿时会吞掉输入，重复同一个动作前多等一会儿

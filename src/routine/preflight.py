@@ -21,11 +21,11 @@ STARTUP_DIALOG = 'startup dialog'
 TIMED_OUT = 'startup timed out'
 
 REASON_TEXT = {
-    LOGIN_REQUIRED: '要手动登录',
+    LOGIN_REQUIRED: '需要手动登录',
     NEEDS_RESTART: '更新后要重启游戏',
     ANTI_CHEAT: '反作弊报错',
     STARTUP_DIALOG: '启动时弹出对话框',
-    TIMED_OUT: '三分钟内没进游戏',
+    TIMED_OUT: '三分钟内没有进入游戏',
 }
 
 # 按顺序判断：反作弊报错可能叠在登录框上面

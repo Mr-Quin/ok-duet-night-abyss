@@ -188,7 +188,7 @@ class TestRunLoop(unittest.TestCase):
         self.assertIn('letter', task.calls)
 
     def test_stops_after_giving_up_too_many_runs_in_a_row(self):
-        with self.assertRaisesRegex(L.GaveUpTooOften, '^连续放弃了 \\d+ 局，先停下$'):
+        with self.assertRaisesRegex(L.GaveUpTooOften, '^连续放弃 \\d+ 局，先停止$'):
             run([O.IN_RUN, O.START] * 3 + [O.IN_RUN, O.RESULT], L.Job('target', rounds=1, runs=1),
                 begins=[False] * L.MAX_GIVE_UPS)
 
@@ -200,7 +200,7 @@ class TestRunLoop(unittest.TestCase):
     def test_runs_that_always_give_up_after_some_rounds_stop_eventually(self):
         give_ups = L.MAX_GIVE_UPS_WITHOUT_RESULT
         script = [O.IN_RUN, O.ROUND_DIALOG, O.IN_RUN, O.START] * give_ups + [O.IN_RUN, O.ROUND_DIALOG, O.RESULT]
-        with self.assertRaisesRegex(L.GaveUpTooOften, '一局都没打到结算，先停下$'):
+        with self.assertRaisesRegex(L.GaveUpTooOften, '上次结算后已放弃 \\d+ 局，先停止$'):
             run(script, L.Job('target', rounds=2, runs=1), ticks=[False] * give_ups)
 
     def test_a_result_resets_the_count_of_give_ups_without_a_result(self):
@@ -235,7 +235,7 @@ class TestRunLoop(unittest.TestCase):
         task, _, loop, _, _ = run([O.IN_RUN, O.RESULT], L.Job('target', rounds=1, runs=1), mode='驱离',
                                   behaviours=(each,))
         self.assertEqual((loop.runs_done, loop.rounds_seen), (1, 1))
-        self.assertIn('第 1 局结算，已完成 1/1 次，打完 1 轮', task.logs)
+        self.assertIn('第 1 局结算，完成 1/1 次，共打完 1 轮', task.logs)
 
     def test_the_popup_before_the_next_auto_round_is_left_for_the_game_to_start(self):
         each = behaviour('驱离', each=True)
@@ -245,7 +245,7 @@ class TestRunLoop(unittest.TestCase):
         self.assertEqual(loop.rounds_seen, 2)
 
     def test_a_lost_run_stops_the_job_instead_of_counting_as_done(self):
-        with self.assertRaisesRegex(L.RunLost, '输了'):
+        with self.assertRaisesRegex(L.RunLost, '失败'):
             run([O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=2), lost=True)
 
     def test_any_error_that_stops_the_job_is_raised_without_retrying(self):
@@ -295,7 +295,7 @@ class TestRunLoop(unittest.TestCase):
 
     def test_a_navigation_error_on_the_way_in_is_retried_from_the_open_world(self):
         nav = FakeNav('扼守')
-        failures = [L.NavError('一直在重复')]
+        failures = [L.NavError('一直重复')]
         real_go = nav.go
 
         def go(target):
@@ -373,7 +373,7 @@ class TestRunLoop(unittest.TestCase):
 
     def test_a_popup_that_never_closes_stops_the_job_even_though_the_level_is_reached_each_time(self):
         task = StuckManualTask([True] * 100)
-        with self.assertRaisesRegex(L.JobStopped, '连着出错'):
+        with self.assertRaisesRegex(L.JobStopped, '连续出错'):
             run([O.START, O.MANUAL] * 20 + [O.IN_RUN, O.RESULT], L.Job('target', runs=1), task=task)
         self.assertEqual(len(task.tries), L.MAX_FAILURES)
 

@@ -51,13 +51,13 @@ class TestParseBlocks(unittest.TestCase):
                          '第 1 步', '次数、小时或结束时间')
 
     def test_a_loop_needs_steps(self):
-        self.check_error(v2({'loop': {'times': 2}, 'steps': []}), '第 1 步', '里面没有步骤')
+        self.check_error(v2({'loop': {'times': 2}, 'steps': []}), '第 1 步', '循环里没有步骤')
 
     def test_loops_nest_one_level(self):
         inner = {'loop': {'times': 2}, 'steps': [{'task': 'AutoDailyClaimTask'}]}
         parse_steps(v2({'loop': {'times': 2}, 'steps': [inner]}), SPECS)
         self.check_error(v2({'loop': {'times': 2}, 'steps': [{'loop': {'times': 2}, 'steps': [inner]}]}),
-                         '第 1.1.1 步', '最多套两层')
+                         '第 1.1.1 步', '最多嵌套两层')
 
     def test_errors_inside_a_loop_name_the_nested_step(self):
         self.check_error(v2({'loop': {'times': 2}, 'steps': [{'task': 'AutoDailyClaimTask'}, {'task': 'Nope'}]}),
@@ -79,7 +79,7 @@ class TestParseBlocks(unittest.TestCase):
 
     def test_letter_conditions_need_something_that_reads_letters(self):
         self.check_error(v2({'task': 'AutoDailyClaimTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
-                         '密函还有', '没有步骤会读')
+                         '密函还有', '要先看委托密函')
         parse_steps(v2({'task': 'AutoNightbookTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}), SPECS)
         parse_steps(v2({'if': [['上一步结果', '失败']], 'then': '结束流程'}), SPECS)
 
@@ -264,7 +264,7 @@ class TestRunBlocks(unittest.TestCase):
         with self.assertRaises(StepFailed) as raised:
             self.run_blocks([Loop((Step('Daily'),), times=3)], {'Daily': daily})
         self.assertEqual(daily.count, 2)
-        self.assertEqual(str(raised.exception), '第 1.1 步 日常领奖：失败，没找到关卡')
+        self.assertEqual(str(raised.exception), '第 1.1 步 日常领奖失败：没找到关卡')
 
     def test_with_keep_going_a_failure_is_seen_by_the_next_condition(self):
         def boom(child):
