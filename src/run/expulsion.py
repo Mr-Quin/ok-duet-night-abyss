@@ -68,7 +68,7 @@ class Expulsion:
         kit.dev.key_down('w')
         try:
             if not kit.until(lambda: self.waves.read() != NO_WAVE, ADVANCE_TIMEOUT):
-                kit.log(f"前进 {ADVANCE_TIMEOUT} 秒仍未进入战斗，重开任务")
+                kit.log(f"前进 {ADVANCE_TIMEOUT} 秒仍未进入战斗，放弃重开")
                 return False
             kit.log(f"已进入战斗，再前进 {ADVANCE_EXTRA} 秒")
             kit.dev.sleep(ADVANCE_EXTRA)
@@ -95,7 +95,7 @@ class Expulsion:
             elif reading == self.progress:
                 self.pending = None
         if self.clock() - self.since >= kit.settings.get("超时时间", 120):
-            kit.log(f"进度停在 {self.progress} 不动，放弃这一局")
+            kit.log(f"进度 {self.progress} 已停止变化，放弃这一局")
             kit.mission.give_up()
             return False
         kit.skills.tick()

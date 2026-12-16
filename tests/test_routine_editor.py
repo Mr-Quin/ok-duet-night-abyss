@@ -114,7 +114,7 @@ class TestRoutineEditor(TaskTestCase):
         value.setCurrentText('否')
         self.add(editor, 'AutoNightbookTask')
         self.add(editor, 'wait').minutes.setValue(3)
-        expected = ['1. 日常领奖', '2. 循环（10 小时，或 密函还有=否）', '    2.1. 自动夜航手册', '    2.2. 等待 3 分钟']
+        expected = ['1. 日常领奖', '2. 循环（最多 10 小时，或 密函还有=否）', '    2.1. 自动夜航手册', '    2.2. 等待 3 分钟']
         self.assertEqual(self.labels(editor), expected)
         self.assertTrue(editor.validate(), editor.error.text())
         self.assertEqual(self.saved(), [
@@ -146,12 +146,12 @@ class TestRoutineEditor(TaskTestCase):
         self.add(editor, 'check')
         editor.list.setCurrentRow(0)
         editor.move(1)
-        self.assertEqual(self.labels(editor), ['1. 循环（4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
+        self.assertEqual(self.labels(editor), ['1. 循环（最多 4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
         editor.move_in()
-        self.assertEqual(self.labels(editor), ['1. 循环（4 小时）', '    1.1. 检查委托密函', '    1.2. 日常领奖'])
+        self.assertEqual(self.labels(editor), ['1. 循环（最多 4 小时）', '    1.1. 检查委托密函', '    1.2. 日常领奖'])
         self.assertEqual(editor.list.currentRow(), 2)
         editor.move_out()
-        self.assertEqual(self.labels(editor), ['1. 循环（4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
+        self.assertEqual(self.labels(editor), ['1. 循环（最多 4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
 
     def test_wait_for_a_condition_and_an_if(self):
         editor = self.editor()
@@ -166,8 +166,8 @@ class TestRoutineEditor(TaskTestCase):
         fact, value, _ = when.conds.rows[0]
         fact.setCurrentText('上一步结果')
         value.setCurrentText('跳过')
-        self.assertEqual(self.labels(editor)[1:], ['2. 等到 有无尽委托=是（每次轮换后看一次，最多 70 分钟）',
-                                                   '3. 如果 上一步结果=跳过 → 结束流程'])
+        self.assertEqual(self.labels(editor)[1:], ['2. 等到 有无尽委托=是（每次轮换后，最多等 70 分钟）',
+                                                   '3. 如果 上一步结果=跳过，则 结束流程'])
         self.assertTrue(editor.validate(), editor.error.text())
         self.assertEqual(self.saved()[1:], [
             {'wait': {'until': [['有无尽委托', '是']], 'every': 0, 'most': 70}},
@@ -190,7 +190,7 @@ class TestRoutineEditor(TaskTestCase):
         loop.conds.add_row()
         loop.conds.remove_row(0)
         self.assertEqual(loop.conds.rows, [])
-        self.assertEqual(editor.list.item(1).text(), '2. 循环（4 小时）')
+        self.assertEqual(editor.list.item(1).text(), '2. 循环（最多 4 小时）')
 
 
 if __name__ == '__main__':

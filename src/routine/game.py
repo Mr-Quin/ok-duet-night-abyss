@@ -44,4 +44,4 @@ class Game:
             if facts is not None:
                 return facts
             self.nav.b.sleep(1)
-        raise NavError('委托密函页上读不出栏位')
+        raise NavError('委托密函页签上读不出栏位')

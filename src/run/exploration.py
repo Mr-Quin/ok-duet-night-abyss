@@ -35,13 +35,13 @@ class Exploration(Expulsion):
         kit.dev.sleep(2)
         if self.shows(PROGRESS_BOX, SERUM):
             # 装置已经操作过（比如接手一局打到一半的），直接打怪攒血清
-            kit.log("装置已经打开，接着攒血清")
+            kit.log("装置已打开，继续攒血清")
             self.restart_timer()
             return True
         walker = self.walker()
         seen = walker.wait_for_marker(timeout=10)
         if seen is None:
-            kit.log("没找到装置的标记，放弃这一局")
+            kit.log("没找到装置标记，放弃这一局")
             kit.mission.give_up()
             return False
         walker.run(seen, arrive=ARRIVE_METRES)

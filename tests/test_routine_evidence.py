@@ -69,23 +69,23 @@ class TestCheckpoint(unittest.TestCase):
 
     def test_records_the_task_frame(self):
         evidence = Evidence(tempfile.mkdtemp(), clock=lambda: NOON)
-        checkpoint(FakeTask(evidence), 'claims', '领完了：历练')
+        checkpoint(FakeTask(evidence), 'claims', '领奖完成：历练')
         self.assertEqual(sorted(os.listdir(evidence.folder)), ['01-claims.jpg', 'report.txt'])
 
     def test_outside_a_routine_it_only_logs(self):
         task = FakeTask()
-        checkpoint(task, 'claims', '领完了：历练')
-        self.assertEqual(task.logs, ['领完了：历练'])
+        checkpoint(task, 'claims', '领奖完成：历练')
+        self.assertEqual(task.logs, ['领奖完成：历练'])
 
     def test_a_notified_checkpoint_sends_the_frame_along(self):
         task = FakeTask()
-        checkpoint(task, 'end', '流程跑完了：2 步', notify=True)
-        self.assertEqual(task.sent, [('流程跑完了：2 步', True)])
+        checkpoint(task, 'end', '流程完成，共 2 步', notify=True)
+        self.assertEqual(task.sent, [('流程完成，共 2 步', True)])
 
     def test_a_recording_error_is_logged_not_raised(self):
         task = FakeTask(Broken())
-        checkpoint(task, 'claims', '领完了：历练')
-        self.assertEqual(task.logs[0], '领完了：历练')
+        checkpoint(task, 'claims', '领奖完成：历练')
+        self.assertEqual(task.logs[0], '领奖完成：历练')
         self.assertIn('磁盘满了', task.logs[1])
 
 

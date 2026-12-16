@@ -53,7 +53,7 @@ class TestParseSteps(unittest.TestCase):
         self.check_error(steps({'task': 'NoSuchTask'}), '第 1 步', 'NoSuchTask')
 
     def test_task_not_on_allowlist(self):
-        self.check_error(steps({'task': 'AutoFishTask'}), '自动钓鱼', '不能放进流程')
+        self.check_error(steps({'task': 'AutoFishTask'}), '自动钓鱼', '不支持放进流程')
 
     def test_a_task_that_says_it_fits_a_routine_is_allowed(self):
         specs = dict(SPECS, RecordWorldTask=TaskSpec('RecordWorldTask', '录制导航', {'目标数': 60}, in_routine=True))
@@ -61,10 +61,10 @@ class TestParseSteps(unittest.TestCase):
         self.assertEqual(parsed[0].task, 'RecordWorldTask')
 
     def test_routine_inside_routine(self):
-        self.check_error(steps({'task': 'AutoDailyClaimTask'}, {'task': 'RoutineTask'}), '第 2 步', '不能放进流程')
+        self.check_error(steps({'task': 'AutoDailyClaimTask'}, {'task': 'RoutineTask'}), '第 2 步', '不支持放进流程')
 
     def test_unknown_setting(self):
-        self.check_error(steps({'task': 'AutoDailyClaimTask', 'overrides': {'协会X': True}}), '协会X', '没有这项设置')
+        self.check_error(steps({'task': 'AutoDailyClaimTask', 'overrides': {'协会X': True}}), '协会X', '没有设置')
 
     def test_bad_types(self):
         self.check_error(steps({'task': 'AutoNightbookTask', 'overrides': {'刷几次': '1'}}), '刷几次', 'int')
@@ -76,8 +76,8 @@ class TestParseSteps(unittest.TestCase):
         self.check_error(steps({'task': 'AutoNightbookTask', 'overrides': {'来源': '密函'}}), '来源', '不在可选项里')
 
     def test_out_of_range(self):
-        self.check_error(steps({'task': 'AutoNightbookTask', 'overrides': {'每局轮次': 0}}), '每局轮次', '超出范围')
-        self.check_error(steps({'task': 'AutoNightbookTask', 'overrides': {'每局轮次': 11}}), '每局轮次', '超出范围')
+        self.check_error(steps({'task': 'AutoNightbookTask', 'overrides': {'每局轮次': 0}}), '每局轮次', '超出 1 到 10')
+        self.check_error(steps({'task': 'AutoNightbookTask', 'overrides': {'每局轮次': 11}}), '每局轮次', '超出 1 到 10')
 
     def test_bad_shape(self):
         self.check_error([], '字典')
@@ -103,12 +103,12 @@ class TestPresetSteps(unittest.TestCase):
     def test_overrides_are_checked_against_the_task_that_runs_the_preset(self):
         with self.assertRaises(StepError) as ctx:
             self.parse({'preset': '刷魔之楔', 'overrides': {'每局轮次': 0}})
-        self.assertIn('超出范围', str(ctx.exception))
+        self.assertIn('超出 1 到 10', str(ctx.exception))
 
     def test_unknown_preset(self):
         with self.assertRaises(StepError) as ctx:
             self.parse({'preset': '没有这个'})
-        self.assertIn('没有预设', str(ctx.exception))
+        self.assertIn('找不到预设', str(ctx.exception))
 
     def test_a_preset_whose_task_is_missing(self):
         presets = {'钓鱼': PresetSpec('钓鱼', 'NoSuchTask', {})}

@@ -119,7 +119,7 @@ class TestRunSteps(unittest.TestCase):
             run_steps(self.routine, [Step('Book'), Step('Daily')],
                       {'Book': FakeChild('自动夜航手册', boom), 'Daily': daily})
         self.assertEqual(daily.seen, [])
-        self.assertEqual(str(ctx.exception), '第 1 步 自动夜航手册：失败，没找到关卡')
+        self.assertEqual(str(ctx.exception), '第 1 步 自动夜航手册失败：没找到关卡')
 
     def test_keep_going_runs_the_rest_then_reports_failure(self):
         daily = FakeChild('日常领奖')
@@ -350,7 +350,7 @@ class TestRoutineTaskSteps(TaskTestCase):
         self.assertEqual(scheduled, ['RoutineTask'])
 
     def test_bad_json_is_reported(self):
-        with self.assertRaisesRegex(Exception, '不是合法的 JSON'):
+        with self.assertRaisesRegex(Exception, '不是有效的 JSON'):
             self.steps_from('{')
 
 

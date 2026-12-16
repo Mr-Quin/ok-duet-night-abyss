@@ -217,28 +217,28 @@ class BlockForm(QWidget):
         self.layout_ = QVBoxLayout(self)
         f = node.fields
         if node.kind == 'check':
-            self.note('到委托密函页签看一眼，记下还有密函的栏里有没有无尽委托、还有没有密函，不进委托')
+            self.note('打开委托密函页签看一眼，记下还有密函的栏里有没有无尽委托；不进委托')
         elif node.kind == 'wait':
             self.mode = self.combo('怎么等', ['等一段时间', '等到条件满足'], 0 if f['mode'] == 'minutes' else 1,
                                    self.set_mode)
             self.minutes = self.spin('等几分钟', f, 'minutes', 1, 24 * 60)
-            self.conds = self.conditions('等到下面任一条成立（会去委托密函看）', f['until'], LETTER_FACTS)
-            self.every = self.spin('隔几分钟看一次；0 为每次整点轮换后看', f, 'every', 0, 24 * 60)
-            self.most = self.spin('最多等几分钟，到了就往下走，算跳过', f, 'most', 1, 24 * 60)
+            self.conds = self.conditions('等到任一条件成立（会先看委托密函）', f['until'], LETTER_FACTS)
+            self.every = self.spin('隔多少分钟检查一次；0 表示等整点轮换后再检查', f, 'every', 0, 24 * 60)
+            self.most = self.spin('最多等多少分钟；到点往下走，结果记为「跳过」', f, 'most', 1, 24 * 60)
             self.show_mode()
         elif node.kind == 'loop':
-            self.note('任一个结束条件满足就停；次数、小时、结束时间至少给一个')
-            self.times = self.spin('最多几次；0 为不限', f, 'times', 0, 10000)
-            self.hours = self.spin('最多几小时；0 为不限', f, 'hours', 0, 72)
-            self.label('到几点结束（HH:MM，比如 06:00；过了就是明天）；空着为不限')
+            self.note('任一结束条件满足就停；次数、小时数、结束时间至少填一个')
+            self.times = self.spin('最多循环几次；0 为不限', f, 'times', 0, 10000)
+            self.hours = self.spin('最多循环几小时；0 为不限', f, 'hours', 0, 72)
+            self.label('几点结束（HH:MM，如 06:00；已过就是明天）；空着为不限')
             self.until_time = LineEdit(self)
             self.until_time.setText(f['until_time'])
             self.until_time.textChanged.connect(lambda text: self.set('until_time', text))
             self.layout_.addWidget(self.until_time)
-            self.conds = self.conditions('或者下面任一条成立时结束（每次开始前看）', f['until'], FACTS)
+            self.conds = self.conditions('任一条件成立时结束（每次循环开始前检查）', f['until'], FACTS)
         else:
-            self.conds = self.conditions('下面任一条成立时', f['when'], FACTS)
-            self.then = self.combo('就', list(ACTIONS), ACTIONS.index(f['then']),
+            self.conds = self.conditions('任一条件成立时', f['when'], FACTS)
+            self.then = self.combo('就执行', list(ACTIONS), ACTIONS.index(f['then']),
                                    lambda i: self.set('then', ACTIONS[i]))
         self.layout_.addStretch(1)
 
@@ -312,7 +312,7 @@ class RoutineEditor(MessageBoxBase):
             steps, _ = routine.steps()
             self.nodes = [node_of(s, self.tasks, self.presets, self.hosts) for s in steps]
         except Exception as e:
-            self.error.setText(f'存下来的步骤读不出来，从空的开始：{e}')
+            self.error.setText(f'已保存的步骤读不出来，先从空步骤开始：{e}')
 
         self.list = ListWidget(self)
         self.list.currentRowChanged.connect(self.show_settings)
@@ -360,7 +360,7 @@ class RoutineEditor(MessageBoxBase):
         reset.clicked.connect(self.reset_step)
         right = QVBoxLayout()
         right.addWidget(SubtitleLabel('这一步的设置', self))
-        right.addWidget(BodyLabel('任务里动过的项只在这个流程的这一步生效，不改任务自己的设置', self))
+        right.addWidget(BodyLabel('这里改过的项只在这一步生效，不改任务自己的设置', self))
         right.addWidget(self.settings_area, 1)
         right.addWidget(reset)
 
@@ -529,7 +529,7 @@ class RoutineEditor(MessageBoxBase):
         try:
             text = self.steps_json()
         except StepError as e:
-            self.error.setText(f'保存不了：{e}')
+            self.error.setText(f'保存失败：{e}')
             return False
         self.routine.config['步骤'] = text
         return True

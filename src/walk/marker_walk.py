@@ -83,7 +83,7 @@ class MarkerWalk:
         再调一次会接着记在同一条时间线上。
         """
         dev = self.dev
-        dev.log(f"按标记走，距离 {seen[1]} 米")
+        dev.log(f"按标记走，剩余 {seen[1]} 米")
         dodge = self.dodge
         t0 = self.clock()
         if not self.steps:
@@ -109,9 +109,9 @@ class MarkerWalk:
                     if self.clock() - lost_since > 3:
                         # 进了防守范围波次一开始，标记就不显示了
                         if last_metres is not None and last_metres <= ARRIVED_METRES:
-                            dev.log(f"标记在 {last_metres} 米处消失，当作到了")
+                            dev.log(f"标记在 {last_metres} 米处消失，视为到达")
                             return True
-                        dev.log("目标标记丢失")
+                        dev.log("目标标记已丢失")
                         dev.snapshot("walk_lost", frame)
                         return False
                     continue
@@ -121,7 +121,7 @@ class MarkerWalk:
                 # 连着两次都远了才算，只远一次多半是把数字读错了，这次读数不用
                 far = far + 1 if metres is not None and best is not None and metres > best + FALL_METRES else 0
                 if far >= 2:
-                    dev.log(f"离目标从 {best} 米变成 {metres} 米，像是掉下去了")
+                    dev.log(f"距离从 {best} 米变成 {metres} 米，像是掉下去了")
                     dev.snapshot("walk_fell", frame)
                     return False
                 if far:
@@ -132,13 +132,13 @@ class MarkerWalk:
                 if metres is not None:
                     last_metres, last_at = metres, self.clock()
                 if metres is not None and metres <= arrive:
-                    dev.log(f"已到达目标，距离 {metres} 米，用时 {self.clock() - t0:.1f} 秒")
+                    dev.log(f"已到达目标，剩余 {metres} 米，用时 {self.clock() - t0:.1f} 秒")
                     return True
                 if metres is not None and (best is None or metres < best):
                     best, best_at = metres, self.clock()
                 elif self.clock() - best_at > STUCK_SECONDS:
                     if jumps >= MAX_JUMPS:
-                        dev.log(f"被挡住了，停在 {best} 米")
+                        dev.log(f"被挡住，最近距离 {best} 米")
                         dev.snapshot("walk_blocked", frame)
                         return False
                     jumps += 1

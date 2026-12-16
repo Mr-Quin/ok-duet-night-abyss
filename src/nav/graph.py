@@ -27,8 +27,8 @@ class NoSuchEntry(NavError):
 
     def __init__(self, level, row, names):
         self.level, self.row, self.names = level, row, names
-        wanted = '第 %d 个' % (row + 1) if isinstance(row, int) else repr(row)
-        super().__init__('夜航手册 Lv.%d 只有 %d 个关卡 %s，没有%s' % (level, len(names), names, wanted))
+        wanted = '第 %d 行' % (row + 1) if isinstance(row, int) else repr(row)
+        super().__init__('夜航手册 Lv.%d 只有 %d 行：%s，没有 %s' % (level, len(names), names, wanted))
 
 
 class NoLetters(NavError):
@@ -36,7 +36,7 @@ class NoLetters(NavError):
 
     def __init__(self, column):
         self.column = column
-        super().__init__('%s 栏的密函用完了' % column if column else '各栏的密函都用完了')
+        super().__init__('「%s」栏的密函用完了' % column if column else '各栏的密函都用完了')
 
 
 class NotOffered(NavError):
@@ -44,7 +44,7 @@ class NotOffered(NavError):
 
     def __init__(self, column, mode, offered):
         self.column, self.mode, self.offered = column, mode, offered
-        super().__init__('%s 栏现在没有 %s，有 %s' % (column or '各', mode, offered))
+        super().__init__('「%s」栏现在没有 %s，当前有 %s' % (column or '各', mode, offered))
 
 
 class WrongMission(NavError):
@@ -52,7 +52,7 @@ class WrongMission(NavError):
 
     def __init__(self, found, wanted):
         self.found, self.wanted = found, wanted
-        super().__init__('这个关卡是 %s，不是 %s' % (found, wanted))
+        super().__init__('这一关是 %s，不是 %s' % (found, wanted))
 
 
 def detector(order):

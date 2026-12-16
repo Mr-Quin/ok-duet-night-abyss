@@ -91,12 +91,12 @@ class Claimer:
             self.nav.go(MainMenu())
             tile = self.nav.b.read().first(name, MENU_TILES, exact=True)
             if not tile:
-                self.log('主菜单上找不到 %s' % name)
+                self.log('主菜单上找不到「%s」' % name)
                 continue
             self.nav.tap(tile['x'], tile['y'] - 0.04)
             # 点没生效还停在主菜单的话，主菜单上别的图标的红点也在各界面的区域里
             if self.nav.where().screen == 'main_menu':
-                self.log('没打开 %s' % name)
+                self.log('没能打开「%s」' % name)
                 continue
             self.claim(PAGES[name])
             opened.append(name)
@@ -130,7 +130,7 @@ class Claimer:
                 self.nav.tap(ok['x'], ok['y'])
                 continue
             if scr.find(T.CLAIM_ALL, HINT_BAR):
-                self.log('  全部领取')
+                self.log('  按「全部领取」')
                 self.press('space')
                 continue
             found = self.next_dot(scr, page, taps)
@@ -138,7 +138,7 @@ class Claimer:
                 return
             (x, y), (dx, dy) = found
             taps.append((x, y))
-            self.log('  点红点 %s' % (nearest_text(scr, x + dx, y + dy) or '(%.2f, %.2f)' % (x, y)))
+            self.log('  点击红点：%s' % (nearest_text(scr, x + dx, y + dy) or '(%.2f, %.2f)' % (x, y)))
             self.nav.tap(x + dx, y + dy)
 
     @staticmethod
