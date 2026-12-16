@@ -65,7 +65,7 @@ def describe(target):
         return f"夜航手册 Lv.{target.level} 第 {target.row + 1} 行"
     if isinstance(target, Letter):
         return f"委托密函「{target.column or ANY_COLUMN}」栏的{letter_name(target.mode)}"
-    return f"委托「{target.mode}」 Lv.{target.lv}"
+    return f"委托「{target.mode}」Lv.{target.lv}"
 
 
 def play(run, 中途领奖=True):
@@ -76,7 +76,7 @@ def play(run, 中途领奖=True):
         run.not_offered = e
         return '没有委托'
     except NoLetters as e:
-        run.why = f"委托密函 {e}"
+        run.why = f"委托密函{e}"
         run.report({LETTERS_LEFT: '否'})
         return '密函用完'
     except NoSuchEntry as e:
@@ -86,7 +86,7 @@ def play(run, 中途领奖=True):
         run.why = f"{describe(target)}是「{e.mode}」；目前只支持扼守、驱离、驱逐、避险和探险"
         return '不支持'
     except JobStopped as e:
-        run.why = f"{describe(target)}{e}"
+        run.why = f"{describe(target)}：{e}"
         return '停下'
     except NavError as e:
         run.why = f"自动导航失败：{e}"

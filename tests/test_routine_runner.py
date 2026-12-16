@@ -350,7 +350,7 @@ class TestRoutineTaskSteps(TaskTestCase):
         self.assertEqual(scheduled, ['RoutineTask'])
 
     def test_bad_json_is_reported(self):
-        with self.assertRaisesRegex(Exception, '不是合法的 JSON'):
+        with self.assertRaisesRegex(Exception, '不是有效的 JSON'):
             self.steps_from('{')
 
 

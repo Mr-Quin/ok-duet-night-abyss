@@ -146,12 +146,12 @@ class TestRoutineEditor(TaskTestCase):
         self.add(editor, 'check')
         editor.list.setCurrentRow(0)
         editor.move(1)
-        self.assertEqual(self.labels(editor), ['1. 循环（4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
+        self.assertEqual(self.labels(editor), ['1. 循环（最多 4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
         editor.move_in()
-        self.assertEqual(self.labels(editor), ['1. 循环（4 小时）', '    1.1. 检查委托密函', '    1.2. 日常领奖'])
+        self.assertEqual(self.labels(editor), ['1. 循环（最多 4 小时）', '    1.1. 检查委托密函', '    1.2. 日常领奖'])
         self.assertEqual(editor.list.currentRow(), 2)
         editor.move_out()
-        self.assertEqual(self.labels(editor), ['1. 循环（4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
+        self.assertEqual(self.labels(editor), ['1. 循环（最多 4 小时）', '    1.1. 检查委托密函', '2. 日常领奖'])
 
     def test_wait_for_a_condition_and_an_if(self):
         editor = self.editor()
@@ -190,7 +190,7 @@ class TestRoutineEditor(TaskTestCase):
         loop.conds.add_row()
         loop.conds.remove_row(0)
         self.assertEqual(loop.conds.rows, [])
-        self.assertEqual(editor.list.item(1).text(), '2. 循环（4 小时）')
+        self.assertEqual(editor.list.item(1).text(), '2. 循环（最多 4 小时）')
 
 
 if __name__ == '__main__':

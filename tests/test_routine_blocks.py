@@ -51,7 +51,7 @@ class TestParseBlocks(unittest.TestCase):
                          '第 1 步', '次数、小时或结束时间')
 
     def test_a_loop_needs_steps(self):
-        self.check_error(v2({'loop': {'times': 2}, 'steps': []}), '第 1 步', '里面没有步骤')
+        self.check_error(v2({'loop': {'times': 2}, 'steps': []}), '第 1 步', '循环里没有步骤')
 
     def test_loops_nest_one_level(self):
         inner = {'loop': {'times': 2}, 'steps': [{'task': 'AutoDailyClaimTask'}]}
