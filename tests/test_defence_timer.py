@@ -46,7 +46,7 @@ class TestDefenceTimer(unittest.TestCase):
         self.d.tick()
         self.now += 10
         self.d.tick()
-        self.assertEqual(self.kit.checkpoints, [('wave-slow', '波次 0 已经 45 秒没变')])
+        self.assertEqual(self.kit.checkpoints, [('wave-slow', '波次 0 连续 45 秒没变')])
 
     def test_each_round_gets_its_own_record_of_a_slow_wave(self):
         self.now += 45
