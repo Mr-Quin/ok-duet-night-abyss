@@ -30,6 +30,11 @@ FACTS = {
     ENDLESS: ('是', '否'),
     LETTERS_LEFT: ('是', '否'),
 }
+FACT_TEXT = {
+    (RESULT, '跑了'): '上一步跑完了', (RESULT, '跳过'): '上一步跳过了', (RESULT, '失败'): '上一步失败了',
+    (ENDLESS, '是'): '有无尽委托', (ENDLESS, '否'): '没有无尽委托',
+    (LETTERS_LEFT, '是'): '还有密函', (LETTERS_LEFT, '否'): '密函用完了',
+}
 # 这几项要看了委托密函才知道
 LETTER_FACTS = (ENDLESS, LETTERS_LEFT)
 # 会去看委托密函的任务
@@ -138,18 +143,22 @@ def describe(s):
     if isinstance(s, Wait):
         if not s.until:
             return f'等待 {s.minutes} 分钟'
-        every = f'每 {s.every} 分钟检查一次' if s.every else '每次轮换后'
-        return f'等到 {_cond_text(s.until)}（{every}，最多等 {s.most} 分钟）'
+        every = f'每 {s.every} 分钟' if s.every else '每次轮换后'
+        return f'等到{_cond_text(s.until)}（{every}检查，最多等 {s.most} 分钟）'
     if isinstance(s, Loop):
         ends = [f'最多 {s.times} 次' if s.times else '', f'最多 {s.hours} 小时' if s.hours else '',
                 f'到 {s.until_time}' if s.until_time else '', _cond_text(s.until)]
         ends = [e for e in ends if e]
-        return f'循环（{"，或 ".join(ends)}）' if ends else '循环（没有结束条件）'
-    return f'如果 {_cond_text(s.when)}，则 {s.then}'
+        return f'循环（{"，或".join(ends)}）' if ends else '循环（没有结束条件）'
+    return f'如果{_cond_text(s.when)}，则{s.then}'
+
+
+def fact_text(name, value):
+    return FACT_TEXT.get((name, value), f'{name}={value}')
 
 
 def _cond_text(cond):
-    return ' 或 '.join(f'{name}={value}' for name, value in cond)
+    return '或'.join(fact_text(name, value) for name, value in cond)
 
 
 def parse_steps(raw, specs, presets=None):

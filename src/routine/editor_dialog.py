@@ -387,7 +387,8 @@ class RoutineEditor(MessageBoxBase):
     def label(self, row):
         node, _, _, depth, label = self.flat[row]
         if node.kind == 'task':
-            extra = '，'.join(f'{k}={v}' for k, v in node.settings.overrides().items())
+            about = getattr(node.task, 'summary', None)
+            extra = about(node.settings) if about else '，'.join(f'{k}={v}' for k, v in node.settings.overrides().items())
             text = node.title + (f'（{extra}）' if extra else '')
         else:
             text = describe(node.step())

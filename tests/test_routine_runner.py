@@ -64,6 +64,41 @@ class TestRunSteps(unittest.TestCase):
     def setUp(self):
         self.routine = FakeRoutine()
 
+    def test_a_result_says_what_the_task_reported(self):
+        book = FakeChild('自动夜航手册')
+        book.action = lambda: setattr(book, 'routine_note', '打完 1 局（48 轮）')
+        results = run_steps(self.routine, [Step('Book')], {'Book': book})
+        self.assertEqual(results[0].line(), '第 1 步 自动夜航手册：打完 1 局（48 轮）')
+        self.assertIsNone(book.routine_note)
+
+    def test_a_failed_result_keeps_what_happened_before_the_failure(self):
+        book = FakeChild('自动夜航手册')
+
+        def lose():
+            book.routine_note = '1 局失败（打完 48 轮）'
+            boom()
+        book.action = lose
+        with self.assertRaises(StepFailed) as ctx:
+            run_steps(self.routine, [Step('Book')], {'Book': book})
+        self.assertEqual(ctx.exception.results[0].line(), '第 1 步 自动夜航手册失败：没找到关卡；1 局失败（打完 48 轮）')
+
+    def test_a_step_starts_by_saying_what_it_will_do(self):
+        class Described(FakeChild):
+            def summary(self, settings):
+                return f"打 {settings['刷几次']} 局"
+        run_steps(self.routine, [Step('Book', {'刷几次': 2})], {'Book': Described('自动夜航手册')})
+        self.assertIn('第 1 步开始：自动夜航手册（打 2 局）', self.routine.logs)
+
+    def test_the_summary_has_one_line_per_step_with_the_last_run_of_repeated_ones(self):
+        from src.routine.runner import StepResult, summary
+        results = [StepResult('1', '检查委托密函', note='有无尽委托，还有密函'),
+                   StepResult('2.1', '自动夜航手册', note='打完 1 局（20 轮）'),
+                   StepResult('2.1', '自动夜航手册', note='没有开打', outcome='跳过'),
+                   StepResult('3', '日常领奖', note='领了协会、声名')]
+        self.assertEqual(summary(results), ['第 1 步 检查委托密函：有无尽委托，还有密函',
+                                            '第 2.1 步 自动夜航手册（第 2 次）：跳过，没有开打',
+                                            '第 3 步 日常领奖：领了协会、声名'])
+
     def test_runs_in_order_with_overrides_that_do_not_persist(self):
         order = []
         book = FakeChild('自动夜航手册', lambda: order.append('book'))
@@ -145,10 +180,12 @@ class TestRunSteps(unittest.TestCase):
 class FakeEvidence:
     def __init__(self):
         self.slugs = []
+        self.texts = []
         self.folder = 'logs/runs/test'
 
     def record(self, slug, text, frame=None):
         self.slugs.append(slug)
+        self.texts.append(text)
 
 
 class FakeRoutineTask(FakeRoutine):
@@ -185,6 +222,23 @@ class TestRoutineTaskRun(unittest.TestCase):
     def test_a_finished_routine_leaves_its_checkpoints(self):
         self.run_routine(FakeRoutineTask([Step('Book')], {'Book': FakeChild('自动夜航手册')}))
         self.assertEqual(self.evidence.slugs, ['ready', 'step1-start', 'step1-done', 'end'])
+
+    def test_the_end_says_what_each_step_did(self):
+        book, daily = FakeChild('自动夜航手册'), FakeChild('日常领奖')
+        book.action = lambda: setattr(book, 'routine_note', '打完 1 局（50 轮）')
+        daily.action = lambda: setattr(daily, 'routine_note', '领了协会、声名')
+        self.run_routine(FakeRoutineTask([Step('Book'), Step('Daily')], {'Book': book, 'Daily': daily}))
+        self.assertEqual(self.evidence.texts[-1], '流程完成，共 2 步：第 1 步 自动夜航手册：打完 1 局（50 轮）；'
+                                                  '第 2 步 日常领奖：领了协会、声名')
+
+    def test_an_unfinished_routine_also_lists_the_steps_that_did_run(self):
+        daily = FakeChild('日常领奖')
+        daily.action = lambda: setattr(daily, 'routine_note', '领了协会')
+        with self.assertRaises(Exception):
+            self.run_routine(FakeRoutineTask([Step('Daily'), Step('Book')],
+                                             {'Daily': daily, 'Book': FakeChild('自动夜航手册', boom)}))
+        self.assertEqual(self.evidence.texts[-1], '流程未完成（已执行 2 步）：第 1 步 日常领奖：领了协会；'
+                                                  '第 2 步 自动夜航手册失败：没找到关卡')
 
     def test_a_blocked_start_is_recorded(self):
         with self.assertRaises(Exception):
