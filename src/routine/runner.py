@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from src.evidence import checkpoint
 from src.routine.steps import (BREAK, END, ENDLESS, LETTERS_LEFT, NEXT_ROUND, RESULT, Check, If, Loop, PresetStep,
-                               Step, Wait)
+                               Step, Wait, fact_text)
 
 RAN, SKIPPED, FAILED = '跑了', '跳过', '失败'
 # 委托密函整点轮换，多等一分钟免得赶在换好之前
@@ -29,15 +29,29 @@ class StepResult:
     title: str
     error: str = ''
     outcome: str = RAN
+    # 这一步自己说的经过，比如打了几局几轮、领了哪些奖励
+    note: str = ''
 
     @property
     def ok(self):
         return not self.error
 
-    def line(self):
+    def line(self, title=None):
+        head = f'第 {self.index} 步 {title or self.title}'
         if not self.ok:
-            return f'第 {self.index} 步 {self.title}失败：{self.error}'
-        return f'第 {self.index} 步 {self.title}：' + ('跳过' if self.outcome == SKIPPED else '完成')
+            return f'{head}失败：{self.error}' + (f'；{self.note}' if self.note else '')
+        if self.outcome == SKIPPED:
+            return f'{head}：跳过' + (f'，{self.note}' if self.note else '')
+        return f'{head}：{self.note or "完成"}'
+
+
+def summary(results):
+    """每一步一行；循环里跑了好几次的步骤只留最后一次。"""
+    last, times = {}, {}
+    for r in results:
+        last[r.index] = r
+        times[r.index] = times.get(r.index, 0) + 1
+    return [r.line(f'{r.title}（第 {times[i]} 次）' if times[i] > 1 else None) for i, r in last.items()]
 
 
 class StepFailed(Exception):
@@ -109,6 +123,11 @@ class _Run:
         child.info = self.routine.info
         child.evidence = getattr(self.routine, 'evidence', None)
         child.routine_facts = {}
+        child.routine_note = ''
+        title = preset.name if preset else child.name
+        about = getattr(child, 'summary', None)
+        if about is not None:
+            title = f'{title}（{about(child.config)}）'
 
         def run():
             if preset:
@@ -117,15 +136,17 @@ class _Run:
                 child.run()
             return child.routine_facts.pop(RESULT, RAN)
         try:
-            self.attempt(label, preset.name if preset else child.name, run, child)
+            self.attempt(label, preset.name if preset else child.name, run, child, starting=title)
         finally:
             child.config, child.info = saved_config, saved_info
             child.evidence = None
             child.routine_facts = None
+            child.routine_note = None
 
-    def attempt(self, label, title, fn, child=None):
+    def attempt(self, label, title, fn, child=None, starting=None):
         result = StepResult(label, title)
-        checkpoint(self.routine, f'step{label}-start', f'第 {label} 步开始：{title}')
+        self.note = ''
+        checkpoint(self.routine, f'step{label}-start', f'第 {label} 步开始：{starting or title}')
         try:
             result.outcome = fn() or RAN
         except self.stops:
@@ -133,9 +154,11 @@ class _Run:
         except Exception as e:
             result.error = str(e) or type(e).__name__
             result.outcome = FAILED
+        result.note = self.note
         if child is not None:
             child.routine_facts.pop(RESULT, None)
             self.facts.update(child.routine_facts)
+            result.note = child.routine_note or ''
         self.facts[RESULT] = result.outcome
         self.results.append(result)
         checkpoint(self.routine, f'step{label}-' + ('done' if result.ok else 'failed'), result.line())
@@ -144,7 +167,8 @@ class _Run:
 
     def check(self):
         self.facts.update(self.game.letters())
-        self.routine.log_info(f'委托密函：有无尽委托 {self.facts[ENDLESS]}，还有密函 {self.facts[LETTERS_LEFT]}')
+        self.note = '，'.join(fact_text(name, self.facts[name]) for name in (ENDLESS, LETTERS_LEFT))
+        self.routine.log_info(f'委托密函：{self.note}')
 
     def wait(self, step, deadline):
         limit = deadline or float('inf')

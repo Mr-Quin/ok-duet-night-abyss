@@ -11,7 +11,7 @@ from src.nav import CACHE_PATH, Nav
 from src.evidence import Evidence, checkpoint
 from src.routine.game import Game
 from src.routine.preflight import ANTI_CHEAT, Blocked, wait_for_game
-from src.routine.runner import StepFailed, run_steps
+from src.routine.runner import StepFailed, run_steps, summary
 from src.preset.catalog import presets
 from src.routine.steps import PresetSpec, Step, StepError, dump_steps, parse_steps, spec_of
 from src.tasks.BaseDNATask import BaseDNATask
@@ -84,14 +84,14 @@ class RoutineTask(BaseDNATask):
             results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game,
                                 stops=(TaskDisabledException, FinishedException), presets=self.presets())
         except StepFailed as e:
-            failed = "；".join(r.line() for r in e.results if not r.ok)
-            checkpoint(self, 'end', f"流程未完成（已执行 {len(e.results)} 步）：{failed}", notify=True)
+            checkpoint(self, 'end', f"流程未完成（已执行 {len(e.results)} 步）：{'；'.join(summary(e.results))}",
+                       notify=True)
             self.close_if_exit()
             raise Exception(str(e))
         except TaskDisabledException:
             checkpoint(self, 'end', "流程已停止")
             raise
-        checkpoint(self, 'end', f"流程完成，共 {len(results)} 步", notify=True)
+        checkpoint(self, 'end', f"流程完成，共 {len(results)} 步：{'；'.join(summary(results))}", notify=True)
 
     def close_if_exit(self):
         if self.exit_after_task or self.config.get('Exit After Task'):

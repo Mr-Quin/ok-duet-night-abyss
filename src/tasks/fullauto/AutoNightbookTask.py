@@ -14,7 +14,8 @@ from src.nav import CACHE_PATH, Nav, NavError
 from src.nav import text_zh as T
 from src.preset.catalog import presets
 from src.preset.graph import PresetFailed
-from src.preset.nightbook import ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, preset
+from src.preset.nightbook import (ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, outcome,
+                                  preset, summarize)
 from src.run.claims import Claimer
 from src.run.loop import RunLoop
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -98,6 +99,11 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             presets()[name].run(run, self.config)
         except PresetFailed as e:
             raise Exception(str(e))
+        finally:
+            self.routine_note = outcome(run)
+
+    def summary(self, settings):
+        return summarize(settings)
 
     def claim(self):
         try:

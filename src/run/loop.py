@@ -102,6 +102,8 @@ class RunLoop:
         self.acted_on, self.acted_at = None, 0
         self.renavigated_at = 0
         self.failures = 0
+        # 每一局怎么结束的：(打完|失败|放弃, 打完几轮)
+        self.runs = []
 
     def enter(self):
         self.nav.go(self.job.target)
@@ -177,6 +179,7 @@ class RunLoop:
         self.fought = self.live
 
     def gave_up(self):
+        self.runs.append(('放弃', self.rounds_seen))
         checkpoint(self.task, f'run{self.runs_done + 1}-gave-up', f"第 {self.runs_done + 1} 局放弃，已打完 {self.rounds_seen} 轮")
         self.live = False
         # 打完过轮次的局奖励已经到手，只有一轮都没打完就放弃的才算连续失败
@@ -261,9 +264,11 @@ class RunLoop:
     def finish_run(self):
         self.live = False
         if self.mission.lost():
+            self.runs.append(('失败', self.rounds_seen))
             checkpoint(self.task, f'run{self.runs_done + 1}-lost',
                        f"第 {self.runs_done + 1} 局失败，已打完 {self.rounds_seen} 轮")
             raise RunLost(f"第 {self.runs_done + 1} 局失败（游戏显示「再接再厉」），已打完 {self.rounds_seen} 轮")
+        self.runs.append(('打完', self.rounds_seen))
         self.runs_done += 1
         self.give_ups = 0
         self.give_ups_since_result = 0
@@ -307,3 +312,15 @@ class RunLoop:
             checkpoint(self.task, f'run{self.runs_done + 1}-stalled', f"认不出的画面停了 {STALL_SECONDS} 秒，重新导航到关卡")
             self.enter()
             self.renavigated_at = self.clock()
+
+
+def outcome_text(runs):
+    """几局打完、几局放弃、几局失败，一行说完。"""
+    done = [rounds for kind, rounds in runs if kind == '打完']
+    parts = []
+    if done:
+        parts.append(f'打完 {len(done)} 局（{done[0]} 轮）' if len(done) == 1 else f'打完 {len(done)} 局（共 {sum(done)} 轮）')
+    if gave_up := sum(1 for kind, _ in runs if kind == '放弃'):
+        parts.append(f'放弃 {gave_up} 局')
+    parts += [f'1 局失败（打完 {rounds} 轮）' for kind, rounds in runs if kind == '失败']
+    return '，'.join(parts) or '没有开打'
