@@ -55,10 +55,10 @@ class Defence:
         # 读不出波次时也要计时，不然一直读不出就永远不会超时
         detect = settings.get("战斗侦测", True)
         timeout, waited = settings.get("超时时间", 120), self.clock() - self.wave_since
-        # 正常一波二三十秒就打完，过了一半还没动多半是有怪卡在打不到的地方，留张画面看是哪儿
+        # 放弃后的截图看不到卡波时的现场，先留一张
         if detect and waited >= timeout / 2 and self.noted_since != self.wave_since:
             self.noted_since = self.wave_since
-            self.kit.checkpoint('wave-slow', f"波次 {wave} 已经 {int(waited)} 秒没变")
+            self.kit.checkpoint('wave-slow', f"波次 {wave} 连续 {int(waited)} 秒没变")
         if detect and waited >= timeout:
             self.kit.log("波次超时，放弃这一局")
             self.mission.give_up()
