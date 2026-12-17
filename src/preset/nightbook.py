@@ -78,8 +78,14 @@ def summarize(settings):
     return text
 
 
-def outcome(run):
-    return outcome_text([r for loop in run.played for r in getattr(loop, 'runs', ())])
+def outcome(run, failed=False):
+    runs = [r for loop in run.played for r in getattr(loop, 'runs', ())]
+    if not failed:
+        return outcome_text(runs)
+    # 失败的那一局已经写在错误里了，这里只说失败之前打完的
+    if runs and runs[-1][0] == '失败':
+        runs = runs[:-1]
+    return outcome_text(runs) if runs else ''
 
 
 def play(run, 中途领奖=True):

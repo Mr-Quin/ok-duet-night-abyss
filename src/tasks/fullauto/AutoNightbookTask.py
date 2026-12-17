@@ -95,12 +95,14 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
                                                     stops=(TaskDisabledException,)),
                   self.claim, lambda facts: report(self, facts), lambda slug, text: checkpoint(self, slug, text),
                   log=self.log_info, sleep=self.sleep)
+        failed = False
         try:
             presets()[name].run(run, self.config)
         except PresetFailed as e:
+            failed = True
             raise Exception(str(e))
         finally:
-            self.routine_note = outcome(run)
+            self.routine_note = outcome(run, failed)
 
     def summary(self, settings):
         return summarize(settings)
