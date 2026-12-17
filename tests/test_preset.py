@@ -6,7 +6,7 @@ from src.nav import text_zh as T
 from src.preset import nightbook as B
 from src.preset import catalog
 from src.preset.graph import Preset, PresetError, PresetFailed, read
-from src.run.loop import GaveUpTooOften, UnsupportedMission
+from src.run.loop import GaveUpTooOften, RunLost, UnsupportedMission
 
 
 def kinds(**outcomes):
@@ -159,6 +159,26 @@ class TestNightbook(unittest.TestCase):
         book = Book(ENDLESS, NoLetters(None), settings={'没有密函就跳过': True})
         book.play()
         self.assertEqual(B.outcome(book.run), '没有开打')
+
+    def test_a_failed_outcome_leaves_the_lost_run_to_the_error(self):
+        book = Book(Nightbook(65, 0), RunLost('第 2 局失败'))
+        book.tallies = [[('打完', 50), ('失败', 33)]]
+        with self.assertRaises(PresetFailed):
+            book.play()
+        self.assertEqual(B.outcome(book.run, failed=True), '打完 1 局（50 轮）')
+
+    def test_a_failed_outcome_with_nothing_before_the_loss_says_nothing(self):
+        book = Book(Nightbook(65, 0), RunLost('第 1 局失败'))
+        book.tallies = [[('失败', 33)]]
+        with self.assertRaises(PresetFailed):
+            book.play()
+        self.assertEqual(B.outcome(book.run, failed=True), '')
+
+    def test_a_failure_before_any_run_says_nothing(self):
+        book = Book(Nightbook(65, 0), NavError('没找到关卡'))
+        with self.assertRaises(PresetFailed):
+            book.play()
+        self.assertEqual(B.outcome(book.run, failed=True), '')
 
     def test_plays_then_claims(self):
         book = Book(Nightbook(60, 0), None)
