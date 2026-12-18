@@ -421,6 +421,18 @@ class TestRoutineTaskSteps(TaskTestCase):
         self.assertEqual(facts({'来源': '委托密函'}), ('有无尽委托', '密函还有'))
         self.assertEqual(facts({'来源': '夜航手册'}), ())
 
+    def test_the_letter_check_sees_the_source_saved_on_the_task(self):
+        book = next(t for t in self.task.executor.onetime_tasks if isinstance(t, AutoNightbookTask))
+        saved = book.config
+        self.addCleanup(setattr, book, 'config', saved)
+        text = json.dumps({'version': 2, 'steps': [{'preset': '自动夜航手册'},
+                                                   {'if': [['密函还有', '否']], 'then': '结束流程'}]})
+        book.config = dict(saved, 来源='委托密函')
+        self.steps_from(text)
+        book.config = dict(saved, 来源='夜航手册')
+        with self.assertRaisesRegex(Exception, '要先看委托密函'):
+            self.steps_from(text)
+
     def test_default_steps_parse_against_registered_tasks(self):
         steps, tasks = self.steps_from(R.DEFAULT_STEPS)
         self.assertEqual(steps, [Step('AutoDailyClaimTask')])
