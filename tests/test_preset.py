@@ -5,10 +5,11 @@ from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry
 from src.nav import text_zh as T
 from src.preset import nightbook as B
 from src.preset import catalog
+from src.preset.engine import Engine
 from src.preset.graph import Preset, PresetError, read
 from src.run.loop import GaveUpTooOften, RunLost, UnsupportedMission
 from src.step.params import Param, Signature
-from src.step.result import Failed
+from src.step.result import ENDLESS as ENDLESS_FACT, LETTERS_LEFT, Failed
 
 
 def kinds(**outcomes):
@@ -135,6 +136,64 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual(raw['blocks'], base['blocks'])
         self.assertEqual(raw['settings'], {'来源': '夜航手册', '等级': 'Lv.65', '刷几次': 1})
         self.assertNotIn('base', raw)
+
+
+class TestCall(unittest.TestCase):
+    """像调函数一样跑预设：设置分层、参数检查、准备在第一个块之前。"""
+
+    SIG = Signature([Param('刷几次', 0), Param('来源', '夜航手册', options=('夜航手册', '委托密函'))])
+
+    def preset(self, settings=None, facts=None):
+        self.order, self.started = [], []
+        k, _ = kinds(a=['好了'])
+
+        def block(run, **args):
+            self.order.append('block')
+            return '好了'
+
+        def start(engine, settings):
+            self.order.append('start')
+            self.started.append(settings)
+            return Stub()
+        raw = {'name': '测试', 'start': 'A', 'settings': settings or {},
+               'blocks': {'A': {'do': 'a', 'on': {'好了': '完成'}}}}
+        return Preset(raw, {'a': block}, self.SIG, start=start, facts=facts)
+
+    def engine(self):
+        return Engine(nav=None, loop=None, claim=None, checkpoint=None, prepare=lambda: self.order.append('prepare'))
+
+    def test_settings_layer_base_under_the_preset_under_the_arguments(self):
+        preset = self.preset({'刷几次': 3, '来源': '委托密函'})
+        preset.call({'来源': '夜航手册'}, self.engine(), base={'刷几次': 1, '来源': '委托密函', '超时时间': 90})
+        self.assertEqual(self.started, [{'刷几次': 3, '来源': '夜航手册', '超时时间': 90}])
+
+    def test_the_result_is_what_the_blocks_reported(self):
+        result = self.preset().call({}, self.engine())
+        self.assertEqual((result.outcome, result.note), ('跑了', '经过'))
+
+    def test_prepare_runs_before_the_first_block(self):
+        self.preset().call({}, self.engine())
+        self.assertEqual(self.order, ['prepare', 'start', 'block'])
+
+    def test_a_bad_argument_value_names_the_key(self):
+        for args in ({'刷几次': '1'}, {'来源': '密函'}):
+            with self.subTest(args=args), self.assertRaisesRegex(PresetError, next(iter(args))):
+                self.preset().call(args, self.engine())
+        self.assertEqual(self.order, [])
+
+    def test_an_argument_the_preset_does_not_know_names_the_key(self):
+        with self.assertRaisesRegex(PresetError, '没有这个'):
+            self.preset().call({'没有这个': 1}, self.engine(), base={'超时时间': 90})
+
+    def test_an_argument_only_the_base_knows_is_passed_on(self):
+        self.preset().call({'超时时间': 120}, self.engine(), base={'超时时间': 90})
+        self.assertEqual(self.started[0]['超时时间'], 120)
+
+    def test_facts_for_asks_the_kind_with_the_overrides_on_top(self):
+        preset = self.preset({'来源': '夜航手册'}, facts=lambda s: ('x',) if s['来源'] == '委托密函' else ())
+        self.assertEqual(preset.facts_for({'来源': '委托密函'}), ('x',))
+        self.assertEqual(preset.facts_for({}), ())
+        self.assertEqual(self.preset().facts_for({}), ())
 
 
 class Loop:
@@ -284,6 +343,33 @@ class TestNightbook(unittest.TestCase):
         for error, target, why in cases:
             with self.subTest(why=why), self.assertRaisesRegex(Failed, why):
                 Book(target, error).play()
+
+
+class TestStartAndFacts(unittest.TestCase):
+
+    def test_start_builds_the_run_from_the_engine(self):
+        calls, said = [], []
+        engine = Engine(nav='nav', loop=lambda job, between, settings: calls.append((job, between, settings)),
+                        claim='claim', checkpoint='checkpoint', log=said.append, clock=lambda: 7, wait='wait')
+        settings = {'来源': '夜航手册', '等级': 'Lv.65', '刷几次': 1}
+        run = B.start(engine, settings)
+        self.assertEqual((run.job, run.nav, run.claim, run.checkpoint, run.clock(), run.sleep),
+                         (B.job_from(settings), 'nav', 'claim', 'checkpoint', 7, 'wait'))
+        run.loop(run.job, 'between')
+        self.assertEqual(calls, [(run.job, 'between', settings)])
+        self.assertEqual(said, ['导航到 夜航手册 Lv.65 第 1 行'])
+
+    def test_only_letter_targets_write_facts(self):
+        self.assertEqual(B.facts({'来源': '委托密函'}), (ENDLESS_FACT, LETTERS_LEFT))
+        self.assertEqual(B.facts({'来源': '夜航手册'}), ())
+        self.assertEqual(B.facts({'来源': '委托 扼守'}), ())
+        self.assertEqual(B.facts({}), ())
+
+    def test_the_catalog_hands_them_to_every_preset(self):
+        found = catalog.presets()
+        self.assertEqual(found['自动夜航手册'].facts_for({'来源': '委托密函'}), (ENDLESS_FACT, LETTERS_LEFT))
+        self.assertEqual(found['自动夜航手册'].facts_for({}), ())
+        self.assertEqual(found['自动皎皎币'].facts_for({}), ())
 
 
 class TestSummary(unittest.TestCase):

@@ -6,13 +6,16 @@ from src.nav import text_zh as T
 from src.device import Screen
 from src.routine.game import Game, letter_facts
 from src.routine.runner import StepFailed, run_steps
-from src.routine.steps import (Check, If, Loop, Step, StepError, TaskSpec, Wait, dump_steps, parse_steps)
-from src.step.result import SKIPPED, Failed, Result
+from src.routine.steps import (Check, If, Loop, PresetSpec, PresetStep, Step, StepError, TaskSpec, Wait, dump_steps,
+                               parse_steps)
+from src.step.result import ENDLESS, LETTERS_LEFT, SKIPPED, Failed, Result
 
 SPECS = {
     'AutoDailyClaimTask': TaskSpec('AutoDailyClaimTask', '日常领奖', {'历练': True}),
-    'AutoNightbookTask': TaskSpec('AutoNightbookTask', '自动夜航手册', {'刷几次': 0, '每局轮次': 3}),
+    'AutoNightbookTask': TaskSpec('AutoNightbookTask', '自动夜航手册', {'刷几次': 0, '每局轮次': 3, '来源': '夜航手册'}),
 }
+PRESETS = {'自动夜航手册': PresetSpec('自动夜航手册', 'AutoNightbookTask', {},
+                                     lambda s: (ENDLESS, LETTERS_LEFT) if s.get('来源') == '委托密函' else ())}
 NO_LETTERS = (('密函还有', '否'),)
 OFFERED = (('有无尽委托', '是'),)
 
@@ -25,7 +28,7 @@ class TestParseBlocks(unittest.TestCase):
 
     def check_error(self, raw, *fragments):
         with self.assertRaises(StepError) as ctx:
-            parse_steps(raw, SPECS)
+            parse_steps(raw, SPECS, PRESETS)
         for fragment in fragments:
             self.assertIn(fragment, str(ctx.exception))
 
@@ -34,14 +37,14 @@ class TestParseBlocks(unittest.TestCase):
             Loop((
                 If(NO_LETTERS, '结束循环'),
                 Wait(until=OFFERED, most=120),
-                Step('AutoNightbookTask', {'刷几次': 1}),
+                PresetStep('自动夜航手册', {'刷几次': 1}),
                 Wait(minutes=30),
             ), hours=8, until_time='06:00'),
             Check(),
             Loop((Step('AutoDailyClaimTask'),), times=2, until=NO_LETTERS),
             Step('AutoDailyClaimTask'),
         ]
-        self.assertEqual(parse_steps(dump_steps(parsed), SPECS), parsed)
+        self.assertEqual(parse_steps(dump_steps(parsed), SPECS, PRESETS), parsed)
 
     def test_version_one_still_loads(self):
         parsed = parse_steps({'version': 1, 'steps': [{'task': 'AutoDailyClaimTask'}]}, SPECS)
@@ -81,7 +84,10 @@ class TestParseBlocks(unittest.TestCase):
     def test_letter_conditions_need_something_that_reads_letters(self):
         self.check_error(v2({'task': 'AutoDailyClaimTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
                          '密函还有', '要先看委托密函')
-        parse_steps(v2({'task': 'AutoNightbookTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}), SPECS)
+        self.check_error(v2({'task': 'AutoNightbookTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
+                         '密函还有', '要先看委托密函')
+        parse_steps(v2({'task': 'AutoNightbookTask', 'overrides': {'来源': '委托密函'}},
+                       {'if': [['密函还有', '否']], 'then': '结束流程'}), SPECS, PRESETS)
         parse_steps(v2({'if': [['上一步结果', '失败']], 'then': '结束流程'}), SPECS)
 
     def test_wait_is_either_a_time_or_a_condition(self):

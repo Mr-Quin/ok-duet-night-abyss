@@ -43,16 +43,20 @@ class FakeChild:
         self.name = name
         self.config = SavedConfig({'刷几次': 0})
         self.info = {'own': True}
+        self.evidence = None
         self.action = action
         self.seen = []
+        self.calls = []
+        self.sink = self.sunk_info = None
 
     def run(self):
         self.seen.append((dict(self.config), self.info))
         if self.action:
             return self.action()
 
-    def run_preset(self, name):
-        self.seen.append((name, dict(self.config)))
+    def call_preset(self, name, args, checkpoint=None, info=None):
+        self.calls.append((name, args))
+        self.sink, self.sunk_info = checkpoint, info
         if self.action:
             return self.action()
 
@@ -113,16 +117,43 @@ class TestRunSteps(unittest.TestCase):
         self.assertTrue(all(r.ok for r in results))
         self.assertIn('第 1 步 自动夜航手册：完成', self.routine.logs)
 
-    def test_a_preset_step_runs_on_its_task_with_the_preset_settings_under_the_overrides(self):
+    def test_a_preset_step_calls_the_preset_with_its_overrides_and_leaves_the_task_alone(self):
         book = FakeChild('自动夜航手册')
-        saved = book.config
+        saved, info = book.config, book.info
         presets = {'刷魔之楔': PresetSpec('刷魔之楔', 'Book', {'等级': 'Lv.65', '刷几次': 5})}
-        results = run_steps(self.routine, [PresetStep('刷魔之楔', {'刷几次': 1})], {'Book': book},
-                            presets=presets)
-        self.assertEqual(book.seen, [('刷魔之楔', {'刷几次': 1, '等级': 'Lv.65'})])
+        overrides = {'刷几次': 1}
+        results = run_steps(self.routine, [PresetStep('刷魔之楔', overrides)], {'Book': book}, presets=presets)
+        self.assertEqual(book.calls, [('刷魔之楔', {'刷几次': 1})])
+        self.assertIsNot(book.calls[0][1], overrides)
         self.assertIs(book.config, saved)
+        self.assertEqual(saved, {'刷几次': 0})
         self.assertEqual(saved.writes, [])
+        self.assertIs(book.info, info)
+        self.assertEqual(book.info, {'own': True})
+        self.assertIsNone(book.evidence)
         self.assertEqual(results[0].title, '刷魔之楔')
+
+    def test_a_preset_step_sends_its_checkpoints_and_progress_to_the_routine(self):
+        self.routine.evidence = FakeEvidence()
+        book = FakeChild('自动夜航手册')
+
+        def play():
+            book.sink('run1-start', '第 1 局开始')
+        book.action = play
+        presets = {'刷魔之楔': PresetSpec('刷魔之楔', 'Book', {})}
+        run_steps(self.routine, [PresetStep('刷魔之楔')], {'Book': book}, presets=presets)
+        self.assertIs(book.sunk_info, self.routine.info)
+        self.assertEqual(self.routine.evidence.slugs, ['step1-start', 'run1-start', 'step1-done'])
+        self.assertIn('第 1 局开始', self.routine.logs)
+
+    def test_a_preset_step_starts_by_saying_what_the_merged_settings_will_do(self):
+        class Described(FakeChild):
+            def summary(self, settings):
+                return f"{settings['等级']}，打 {settings['刷几次']} 局"
+        presets = {'刷魔之楔': PresetSpec('刷魔之楔', 'Book', {'等级': 'Lv.65', '刷几次': 5})}
+        run_steps(self.routine, [PresetStep('刷魔之楔', {'刷几次': 1})], {'Book': Described('自动夜航手册')},
+                  presets=presets)
+        self.assertIn('第 1 步开始：刷魔之楔（Lv.65，打 1 局）', self.routine.logs)
 
     def test_config_restored_after_failure(self):
         book = FakeChild('自动夜航手册', boom)
@@ -304,6 +335,11 @@ class TestRoutineTaskRun(unittest.TestCase):
         task.executor.device_manager.stop_hwnd.assert_not_called()
 
 
+def call_book(task, args=None):
+    task.engine = lambda *a, **k: AutoNightbookTask.engine(task, *a, **k)
+    return AutoNightbookTask.call_preset(task, '自动夜航手册', args or {})
+
+
 class TestStoppingAStep(unittest.TestCase):
 
     def test_stopping_the_daily_claims_reaches_the_routine(self):
@@ -319,7 +355,7 @@ class TestStoppingAStep(unittest.TestCase):
         with mock.patch.object(module, 'RunLoop') as loop, mock.patch.object(module.DNAOneTimeTask, 'run'):
             loop.return_value.run.side_effect = TaskDisabledException()
             with self.assertRaises(TaskDisabledException):
-                AutoNightbookTask.run_preset(task, '自动夜航手册')
+                call_book(task)
 
 
 class TestNoLetters(unittest.TestCase):
@@ -329,7 +365,7 @@ class TestNoLetters(unittest.TestCase):
         module = sys.modules[AutoNightbookTask.__module__]
         with mock.patch.object(module, 'RunLoop') as loop, mock.patch.object(module.DNAOneTimeTask, 'run'):
             loop.return_value.run.side_effect = error
-            return AutoNightbookTask.run_preset(self.task, '自动夜航手册')
+            return call_book(self.task)
 
     def test_no_letters_fails_the_step(self):
         with self.assertRaisesRegex(Exception, '密函用完了'):
@@ -380,6 +416,11 @@ class TestRoutineTaskSteps(TaskTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_the_nightbook_preset_reads_letters_only_from_the_letter_source(self):
+        facts = self.task.presets()['自动夜航手册'].facts
+        self.assertEqual(facts({'来源': '委托密函'}), ('有无尽委托', '密函还有'))
+        self.assertEqual(facts({'来源': '夜航手册'}), ())
+
     def test_default_steps_parse_against_registered_tasks(self):
         steps, tasks = self.steps_from(R.DEFAULT_STEPS)
         self.assertEqual(steps, [Step('AutoDailyClaimTask')])
@@ -397,7 +438,7 @@ class TestRoutineTaskSteps(TaskTestCase):
     def test_nightbook_override_parses_against_its_real_settings(self):
         steps, _ = self.steps_from(json.dumps(
             {'version': 1, 'steps': [{'task': 'AutoNightbookTask', 'overrides': {'刷几次': 1}}]}))
-        self.assertEqual(steps, [Step('AutoNightbookTask', {'刷几次': 1})])
+        self.assertEqual(steps, [PresetStep('自动夜航手册', {'刷几次': 1})])
 
     def test_a_step_can_name_a_preset(self):
         steps, _ = self.steps_from(json.dumps(

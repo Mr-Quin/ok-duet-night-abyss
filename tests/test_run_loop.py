@@ -1,5 +1,6 @@
 # 按阶段跑局：数局数、轮次弹窗怎么处理、按关卡类型选打法、卡住时重新导航、一直出错时停下
 import unittest
+from unittest import mock
 
 from src.nav import NoLetters
 from src.run import loop as L
@@ -14,6 +15,7 @@ class FakeTask:
         self.calls = []
         self.logs = []
         self.is_lost = False
+        self.infos = []
 
     def sleep(self, seconds):
         self.now += seconds
@@ -22,7 +24,7 @@ class FakeTask:
         self.logs.append(msg)
 
     def info_set(self, key, value):
-        pass
+        self.infos.append((key, value))
 
     def lost(self):
         return self.is_lost
@@ -108,7 +110,7 @@ def behaviour(kind_name, begins=None, ticks=None, each=False):
 
 
 def run(script, job, mode='扼守/无尽', begins=None, hold=1, nav=None, behaviours=None, frames=None, ticks=None,
-        between_runs=None, lost=False, task=None):
+        between_runs=None, lost=False, task=None, **extra):
     """script 里每个阶段连着看到 hold 拍，frames 给出时按原样一拍一拍看；用完后停在最后一个。"""
     task, nav = task or FakeTask(), nav or FakeNav(mode)
     task.is_lost = lost
@@ -116,9 +118,48 @@ def run(script, job, mode='扼守/无尽', begins=None, hold=1, nav=None, behavi
     look = lambda t: frames.pop(0) if len(frames) > 1 else frames[0]
     defence, expulsion = behaviour('扼守', begins, ticks), behaviour('驱离', begins)
     loop = L.RunLoop(task, nav, job, observer=O.Observer(task, look), clock=lambda: task.now,
-                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task, skills=task, keys={})
+                     behaviours=behaviours or (defence, expulsion), between_runs=between_runs, mission=task, skills=task, keys={}, **extra)
     loop.run()
     return task, nav, loop, defence, expulsion
+
+
+class TestGivenSinks(unittest.TestCase):
+
+    def loop(self, task=None, **extra):
+        task = task or FakeTask()
+        return L.RunLoop(task, FakeNav('扼守/无尽'), L.Job('target'), observer=O.Observer(task, lambda t: O.START),
+                         mission=task, skills=task, keys={}, **extra)
+
+    def test_the_kit_reads_the_given_settings_over_the_tasks(self):
+        task = FakeTask()
+        task.config = {'超时时间': 90}
+        self.assertEqual(self.loop(task).kit.settings, {'超时时间': 90})
+        self.assertEqual(self.loop(task, settings={'超时时间': 5}).kit.settings, {'超时时间': 5})
+        self.assertEqual(self.loop(FakeTask()).kit.settings, {})
+
+    def test_checkpoints_go_to_the_given_sink_not_the_task(self):
+        sunk, task = [], FakeTask()
+        with mock.patch.object(L, 'checkpoint') as record:
+            _, _, loop, _, _ = run([O.START, O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=1),
+                                   task=task, checkpoint=lambda slug, text: sunk.append(slug))
+            loop.kit.checkpoint('note', '说明')
+        record.assert_not_called()
+        self.assertEqual(sunk, ['run1-start', 'run1-round1', 'run1-done', 'run2-note'])
+
+    def test_checkpoints_go_to_the_task_without_a_sink(self):
+        with mock.patch.object(L, 'checkpoint') as record:
+            task, _, loop, _, _ = run([O.START, O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=1))
+        self.assertIn(mock.call(task, 'run1-done', mock.ANY), record.call_args_list)
+
+    def test_progress_goes_to_the_given_info_not_the_task(self):
+        info = {}
+        task, _, loop, _, _ = run([O.START, O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=1),
+                                  info=info)
+        self.assertEqual((info, task.infos), ({'当前轮次': 1}, []))
+
+    def test_progress_goes_to_the_task_without_an_info(self):
+        task, _, _, _, _ = run([O.START, O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=1))
+        self.assertEqual(task.infos, [('当前轮次', 1)])
 
 
 class TestRunLoop(unittest.TestCase):
