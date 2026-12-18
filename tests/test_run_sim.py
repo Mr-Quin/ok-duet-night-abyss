@@ -61,8 +61,7 @@ class TestRunSim(unittest.TestCase):
             return L.RunLoop(game, game, job, observer=O.Observer(game, game.look), clock=lambda: game.now,
                              behaviours=(Fighter,), between_runs=between_runs, mission=game, skills=game, keys={})
         job = B.job_from({'来源': '委托 扼守', '等级': 'Lv.60', '每局轮次': 1, '刷几次': 2})
-        run = B.Run(job, game, loop, lambda: claims.append(game.now), lambda slug, text: None,
-                    clock=lambda: game.now, sleep=game.sleep)
+        run = B.Run(job, game, loop, lambda: claims.append(game.now), lambda slug, text: None)
         self.assertEqual(catalog.presets()['自动夜航手册'].run(run, {'打完领奖': True}).outcome, '跑了')
         self.assertEqual(job.target, Mission(B.MODE, lv=60))
         self.assertEqual([s for s in game.evidence.slugs if s.endswith('-done')], ['run1-done', 'run2-done'])
