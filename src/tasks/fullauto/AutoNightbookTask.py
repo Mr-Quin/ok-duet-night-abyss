@@ -15,7 +15,7 @@ from src.nav import text_zh as T
 from src.preset.catalog import presets
 from src.preset.graph import PresetFailed
 from src.preset.nightbook import (ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, outcome,
-                                  preset, summarize)
+                                  summarize)
 from src.run.claims import Claimer
 from src.run.loop import RunLoop
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -81,7 +81,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         return self._nav
 
     def run(self):
-        self.run_preset(preset().name)
+        self.run_preset('自动夜航手册')
 
     def run_preset(self, name):
         DNAOneTimeTask.run(self)
@@ -94,7 +94,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
                   lambda job, between_runs: RunLoop(self, self.nav, job, between_runs=between_runs,
                                                     stops=(TaskDisabledException,)),
                   self.claim, lambda facts: report(self, facts), lambda slug, text: checkpoint(self, slug, text),
-                  log=self.log_info, sleep=self.sleep)
+                  sleep=self.sleep)
         failed = False
         try:
             presets()[name].run(run, self.config)

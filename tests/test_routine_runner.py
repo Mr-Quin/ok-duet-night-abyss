@@ -8,7 +8,7 @@ from ok.task.exceptions import FinishedException, TaskDisabledException
 from ok.test.TaskTestCase import TaskTestCase
 
 from src.config import config
-from src.nav import Letter, NoLetters, NotOffered
+from src.nav import NoLetters, NotOffered
 from src.routine.preflight import ANTI_CHEAT, LOGIN_REQUIRED, Blocked
 from src.routine.runner import StepFailed, run_steps
 from src.routine.steps import PresetSpec, PresetStep, Step, parse_steps, spec_of
@@ -320,7 +320,6 @@ class TestNoLetters(unittest.TestCase):
     def run_book(self, config, error, facts=None):
         task = mock.MagicMock(config=dict({'来源': '委托密函', '密函': '任意'}, **config), evidence=None,
                               routine_facts=facts)
-        task.job.return_value.target = Letter('/无尽')
         module = sys.modules[AutoNightbookTask.__module__]
         with mock.patch.object(module, 'RunLoop') as loop, mock.patch.object(module.DNAOneTimeTask, 'run'):
             loop.return_value.run.side_effect = error

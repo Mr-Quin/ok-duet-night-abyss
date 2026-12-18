@@ -2,6 +2,7 @@
 import unittest
 
 from src.nav import Mission
+from src.preset import catalog
 from src.preset import nightbook as B
 from src.run import loop as L
 from src.run import observe as O
@@ -62,7 +63,7 @@ class TestRunSim(unittest.TestCase):
         job = B.job_from({'来源': '委托 扼守', '等级': 'Lv.60', '每局轮次': 1, '刷几次': 2})
         run = B.Run(job, game, loop, lambda: claims.append(game.now), lambda facts: None, lambda slug, text: None,
                     clock=lambda: game.now, sleep=game.sleep)
-        self.assertEqual(B.preset().run(run, {'打完领奖': True}), '完成')
+        self.assertEqual(catalog.presets()['自动夜航手册'].run(run, {'打完领奖': True}), '完成')
         self.assertEqual(job.target, Mission(B.MODE, lv=60))
         self.assertEqual([s for s in game.evidence.slugs if s.endswith('-done')], ['run1-done', 'run2-done'])
         self.assertEqual(game.phase, 'world')

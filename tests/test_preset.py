@@ -137,7 +137,7 @@ class Book:
         self.now += seconds
 
     def play(self):
-        return B.preset().run(self.run, self.settings)
+        return catalog.presets()['自动夜航手册'].run(self.run, self.settings)
 
 
 ENDLESS = Letter(T.ENDLESS)
