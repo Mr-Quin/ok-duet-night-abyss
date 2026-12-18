@@ -7,8 +7,9 @@ from qfluentwidgets import (BodyLabel, ComboBox, FluentIcon, LineEdit, ListWidge
                             SpinBox, SubtitleLabel)
 
 from ok.ui.qt.tasks.ConfigItemFactory import config_widget
-from src.routine.steps import (ACTIONS, ALLOWED, BREAK, ENDLESS, FACTS, LETTER_FACTS, LETTERS_LEFT, Check, If, Loop,
-                               PresetStep, Step, StepError, Wait, describe, dump_steps, parse_steps, spec_of)
+from src.routine.steps import (ACTIONS, ALLOWED, BREAK, Check, If, Loop, PresetStep, Step, StepError, Wait, describe,
+                               dump_steps, parse_steps, spec_of)
+from src.step.result import ENDLESS, FACTS, LETTER_FACTS, LETTERS_LEFT
 
 # 这些控件不是存一个值的，放进一步的设置里没有意义
 SKIPPED_TYPES = ('button', 'global')

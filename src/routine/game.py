@@ -2,7 +2,7 @@
 from src.nav import CommissionTab, NavError, World
 from src.nav import text_zh as T
 from src.nav.edges import letter_entries, letter_heads, letters_left
-from src.routine.steps import ENDLESS, LETTERS_LEFT
+from src.step.result import ENDLESS, LETTERS_LEFT
 
 # 切到委托密函页签后，栏位要过一两秒才画出来
 READ_TRIES = 6
