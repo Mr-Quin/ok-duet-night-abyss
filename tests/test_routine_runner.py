@@ -427,9 +427,9 @@ class TestRoutineTaskSteps(TaskTestCase):
         self.addCleanup(setattr, book, 'config', saved)
         text = json.dumps({'version': 2, 'steps': [{'preset': '自动夜航手册'},
                                                    {'if': [['密函还有', '否']], 'then': '结束流程'}]})
-        book.config = dict(saved, 来源='委托密函')
+        book.config = dict(saved or {}, 来源='委托密函')
         self.steps_from(text)
-        book.config = dict(saved, 来源='夜航手册')
+        book.config = dict(saved or {}, 来源='夜航手册')
         with self.assertRaisesRegex(Exception, '要先看委托密函'):
             self.steps_from(text)
 
