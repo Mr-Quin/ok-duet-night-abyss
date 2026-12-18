@@ -8,6 +8,7 @@ from src.device.okscript import OkScriptDevice
 from src.nav import CACHE_PATH, Nav, NavError
 from src.run.claims import PAGES, Claimer
 from src.evidence import checkpoint
+from src.step.result import Result
 from src.tasks.BaseDNATask import BaseDNATask
 
 
@@ -41,7 +42,7 @@ class AutoDailyClaimTask(BaseDNATask):
         except NavError as e:
             raise Exception(f"自动导航失败：{e}")
         checkpoint(self, 'claims', f"领奖完成：{'、'.join(claimed) or '没有可领的'}", notify=True)
-        self.routine_note = f"领了{'、'.join(claimed)}" if claimed else '没有可领的'
+        return Result(note=f"领了{'、'.join(claimed)}" if claimed else '没有可领的')
 
     def summary(self, settings):
         return '领' + '、'.join(name for name in PAGES if settings.get(name, True))

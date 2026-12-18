@@ -6,11 +6,16 @@
 settings 是这个预设定死的设置，盖在任务自己的设置上。写了 "base": 另一个文件 时，没写的都用那个文件的，
 settings 叠在它的上面。参数的值写成 "$设置名" 时从设置里取。下一个块写 完成、跳过 或 失败 时整件事就此结束；
 失败的原因由报出结果的块记在 run.why 里。
+
+块拿到的 run 由跑预设的任务给，要有 why、facts（块看到的事实）和 note(failed)（这一趟的经过）。
 """
 import json
 import os
 
-DONE, SKIPPED, FAILED = '完成', '跳过', '失败'
+from src.step.result import FAILED, RAN, SKIPPED, Failed, Result
+
+# 预设数据里写的是 完成，交给流程时就是这一步 跑了
+DONE = '完成'
 ENDS = (DONE, SKIPPED, FAILED)
 # 同一件事里块之间跳转太多次，多半是两个块在互相推来推去
 MAX_STEPS = 1000
@@ -18,10 +23,6 @@ MAX_STEPS = 1000
 
 class PresetError(Exception):
     """预设本身写错了。"""
-
-
-class PresetFailed(Exception):
-    pass
 
 
 class Preset:
@@ -52,7 +53,11 @@ class Preset:
                 for k, v in (block.get('with') or {}).items()}
 
     def run(self, run, settings):
-        """从开始块一直跑到 完成 或 跳过，返回是哪一个；到了 失败 就抛 PresetFailed。"""
+        """从开始块一直跑到 完成 或 跳过，交回这一步的结果；到了 失败 就抛 Failed。"""
+        end = self._walk(run, settings)
+        return Result(SKIPPED if end == SKIPPED else RAN, dict(run.facts), run.note())
+
+    def _walk(self, run, settings):
         name = self.start
         for _ in range(MAX_STEPS):
             block = self.blocks[name]
@@ -61,7 +66,7 @@ class Preset:
             if nxt is None:
                 raise PresetError(f"预设 {self.name} 的块 {name} 返回 {outcome}，但没有配置接下来去哪")
             if nxt == FAILED:
-                raise PresetFailed(getattr(run, 'why', '') or f"{name}：{outcome}")
+                raise Failed(run.why or f"{name}：{outcome}", run.facts, run.note(failed=True))
             if nxt in ENDS:
                 return nxt
             name = nxt

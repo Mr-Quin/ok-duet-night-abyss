@@ -3,8 +3,8 @@
 每一步直接调子任务的 run()，不走 enable()：enable() 只会把它排进队列，等流程跑完才轮到。
 流程自己一直是 executor 的 current_task，停止和暂停都跟着流程走。
 
-步骤跑完把结果写进上下文（steps.FACTS），循环的结束条件和「如果」读它。
-子任务跑的时候能拿到 routine_facts 这个字典，往里写它看到的东西，比如委托密函还有没有。
+每一步交回一个 Result（失败时抛 Failed），里面的事实和结果写进上下文，循环的结束条件和「如果」读它。
+子任务的 run() 或 run_preset() 返回 Result；什么都不返回就算跑了，没有别的事实。
 """
 import datetime
 import time
@@ -12,10 +12,9 @@ from dataclasses import dataclass
 
 
 from src.evidence import checkpoint
-from src.routine.steps import (BREAK, END, ENDLESS, LETTERS_LEFT, NEXT_ROUND, RESULT, Check, If, Loop, PresetStep,
-                               Step, Wait, fact_text)
+from src.routine.steps import BREAK, END, NEXT_ROUND, Check, If, Loop, PresetStep, Step, Wait
+from src.step.result import ENDLESS, FAILED, LETTERS_LEFT, RAN, RESULT, SKIPPED, Failed, Result, fact_text
 
-RAN, SKIPPED, FAILED = '跑了', '跳过', '失败'
 # 委托密函整点轮换，多等一分钟免得赶在换好之前
 ROTATION = 3600
 ROTATION_GRACE = 60
@@ -29,7 +28,6 @@ class StepResult:
     title: str
     error: str = ''
     outcome: str = RAN
-    # 这一步自己说的经过，比如打了几局几轮、领了哪些奖励
     note: str = ''
 
     @property
@@ -122,43 +120,36 @@ class _Run:
         child.config.update(step.overrides)
         child.info = self.routine.info
         child.evidence = getattr(self.routine, 'evidence', None)
-        child.routine_facts = {}
-        child.routine_note = ''
         title = preset.name if preset else child.name
         about = getattr(child, 'summary', None)
         if about is not None:
             title = f'{title}（{about(child.config)}）'
 
         def run():
-            if preset:
-                child.run_preset(preset.name)
-            else:
-                child.run()
-            return child.routine_facts.pop(RESULT, RAN)
+            return child.run_preset(preset.name) if preset else child.run()
         try:
-            self.attempt(label, preset.name if preset else child.name, run, child, starting=title)
+            self.attempt(label, preset.name if preset else child.name, run, starting=title)
         finally:
             child.config, child.info = saved_config, saved_info
             child.evidence = None
-            child.routine_facts = None
-            child.routine_note = None
 
-    def attempt(self, label, title, fn, child=None, starting=None):
+    def attempt(self, label, title, fn, starting=None):
         result = StepResult(label, title)
-        self.note = ''
         checkpoint(self.routine, f'step{label}-start', f'第 {label} 步开始：{starting or title}')
         try:
-            result.outcome = fn() or RAN
+            got = fn()
         except self.stops:
             raise
+        except Failed as e:
+            got = Result(FAILED, e.facts, e.note)
+            result.error = str(e)
         except Exception as e:
+            got = Result(FAILED)
             result.error = str(e) or type(e).__name__
-            result.outcome = FAILED
-        result.note = self.note
-        if child is not None:
-            child.routine_facts.pop(RESULT, None)
-            self.facts.update(child.routine_facts)
-            result.note = child.routine_note or ''
+        if not isinstance(got, Result):
+            got = Result()
+        result.outcome, result.note = got.outcome, got.note
+        self.facts.update(got.facts)
         self.facts[RESULT] = result.outcome
         self.results.append(result)
         checkpoint(self.routine, f'step{label}-' + ('done' if result.ok else 'failed'), result.line())
@@ -166,25 +157,27 @@ class _Run:
             raise StepFailed(self.results)
 
     def check(self):
-        self.facts.update(self.game.letters())
-        self.note = '，'.join(fact_text(name, self.facts[name]) for name in (ENDLESS, LETTERS_LEFT))
-        self.routine.log_info(f'委托密函：{self.note}')
+        seen = self.game.letters()
+        self.facts.update(seen)
+        note = '，'.join(fact_text(name, seen[name]) for name in (ENDLESS, LETTERS_LEFT))
+        self.routine.log_info(f'委托密函：{note}')
+        return Result(facts=seen, note=note)
 
     def wait(self, step, deadline):
         limit = deadline or float('inf')
         if not step.until:
             self.sleep_until(min(self.clock() + step.minutes * 60, limit))
-            return RAN
+            return Result()
         end = min(self.clock() + step.most * 60, limit)
         while True:
-            self.check()
+            seen = self.check()
             if self.met(step.until):
-                return RAN
+                return seen
             now = self.clock()
             later = now + step.every * 60 if step.every else now - now % ROTATION + ROTATION + ROTATION_GRACE
             if later > end:
                 self.routine.log_info('等到了上限，条件还没满足')
-                return SKIPPED
+                return Result(SKIPPED, seen.facts, seen.note)
             self.routine.log_info(f'条件还没满足，{clock_text(later)} 再检查')
             self.sleep_until(later)
 

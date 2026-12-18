@@ -13,9 +13,7 @@ from src.evidence import checkpoint
 from src.nav import CACHE_PATH, Nav, NavError
 from src.nav import text_zh as T
 from src.preset.catalog import presets
-from src.preset.graph import PresetFailed
-from src.preset.nightbook import (ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, outcome,
-                                  summarize)
+from src.preset.nightbook import ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, summarize
 from src.run.claims import Claimer
 from src.run.loop import RunLoop
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -81,7 +79,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         return self._nav
 
     def run(self):
-        self.run_preset('自动夜航手册')
+        return self.run_preset('自动夜航手册')
 
     def run_preset(self, name):
         DNAOneTimeTask.run(self)
@@ -93,16 +91,8 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         run = Run(job, self.nav,
                   lambda job, between_runs: RunLoop(self, self.nav, job, between_runs=between_runs,
                                                     stops=(TaskDisabledException,)),
-                  self.claim, lambda facts: report(self, facts), lambda slug, text: checkpoint(self, slug, text),
-                  sleep=self.sleep)
-        failed = False
-        try:
-            presets()[name].run(run, self.config)
-        except PresetFailed as e:
-            failed = True
-            raise Exception(str(e))
-        finally:
-            self.routine_note = outcome(run, failed)
+                  self.claim, lambda slug, text: checkpoint(self, slug, text), sleep=self.sleep)
+        return presets()[name].run(run, self.config)
 
     def summary(self, settings):
         return summarize(settings)
@@ -112,9 +102,3 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             Claimer(self.nav, log=self.log_info).run(CLAIM_PAGES)
         except NavError as e:
             self.log_info(f"领奖没成功（{e}），继续跑")
-
-
-def report(task, facts):
-    """在流程里跑时，把看到的告诉流程。"""
-    if isinstance(getattr(task, 'routine_facts', None), dict):
-        task.routine_facts.update(facts)

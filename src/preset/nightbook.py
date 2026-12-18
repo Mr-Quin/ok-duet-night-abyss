@@ -5,8 +5,8 @@ from dataclasses import dataclass, field
 from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered, World
 from src.nav import screens as S
 from src.nav import text_zh as T
-from src.routine.steps import ENDLESS, LETTERS_LEFT, RESULT
 from src.run.loop import Job, JobStopped, UnsupportedMission, outcome_text
+from src.step.result import ENDLESS, LETTERS_LEFT
 
 SOURCES = ["夜航手册", "委托 扼守", "委托密函"]
 BOOK_LEVELS = S.LEVELS
@@ -20,12 +20,11 @@ ROTATION_GRACE = 60
 
 @dataclass
 class Run:
-    """这一次跑的东西。loop(job, between_runs) 造一个 RunLoop；report 把看到的告诉流程。"""
+    """这一次跑的东西。loop(job, between_runs) 造一个 RunLoop；facts 记下看到的，交给流程。"""
     job: Job
     nav: object
     loop: object
     claim: object
-    report: object
     checkpoint: object
     clock: object = time.time
     sleep: object = time.sleep
@@ -33,10 +32,20 @@ class Run:
     not_offered: object = None
     started: float = field(default=None)
     played: list = field(default_factory=list)
+    facts: dict = field(default_factory=dict)
 
     def __post_init__(self):
         if self.started is None:
             self.started = self.clock()
+
+    def note(self, failed=False):
+        runs = [r for loop in self.played for r in getattr(loop, 'runs', ())]
+        if not failed:
+            return outcome_text(runs)
+        # 失败的那一局已经写在错误里了，这里只说失败之前打完的
+        if runs and runs[-1][0] == '失败':
+            runs = runs[:-1]
+        return outcome_text(runs) if runs else ''
 
 
 def job_from(settings):
@@ -75,16 +84,6 @@ def summarize(settings):
     return text
 
 
-def outcome(run, failed=False):
-    runs = [r for loop in run.played for r in getattr(loop, 'runs', ())]
-    if not failed:
-        return outcome_text(runs)
-    # 失败的那一局已经写在错误里了，这里只说失败之前打完的
-    if runs and runs[-1][0] == '失败':
-        runs = runs[:-1]
-    return outcome_text(runs) if runs else ''
-
-
 def play(run, 中途领奖=True):
     target = run.job.target
     try:
@@ -96,7 +95,7 @@ def play(run, 中途领奖=True):
         return '没有委托'
     except NoLetters as e:
         run.why = f"委托密函{e}"
-        run.report({LETTERS_LEFT: '否'})
+        run.facts[LETTERS_LEFT] = '否'
         return '密函用完'
     except NoSuchEntry as e:
         run.why = f"夜航手册 Lv.{e.level} 现在只有 {len(e.names)} 行，没有第 {target.row + 1} 行"
@@ -111,7 +110,7 @@ def play(run, 中途领奖=True):
         run.why = f"自动导航失败：{e}"
         return '导航失败'
     if isinstance(target, Letter):
-        run.report({ENDLESS: '是', LETTERS_LEFT: '是'})
+        run.facts.update({ENDLESS: '是', LETTERS_LEFT: '是'})
     return '打完'
 
 
@@ -131,14 +130,13 @@ def wait_for_rotation(run, 最多几小时=0):
     seen = {LETTERS_LEFT: '是' if e.offered else '否'}
     if e.mode == T.ENDLESS and e.column is None:
         seen[ENDLESS] = '否'
-    run.report(seen)
+    run.facts.update(seen)
     return '等不到'
 
 
 def no_letters(run, 跳过=False):
     if not 跳过:
         return '不跳过'
-    run.report({RESULT: '跳过'})
     run.checkpoint('letters-skipped', f"{run.why}，已跳过")
     return '跳过'
 
