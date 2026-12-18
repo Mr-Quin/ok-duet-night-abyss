@@ -11,9 +11,9 @@ from qfluentwidgets import FluentIcon
 from src.device.okscript import OkScriptDevice
 from src.evidence import checkpoint
 from src.nav import CACHE_PATH, Nav, NavError
-from src.nav import text_zh as T
 from src.preset.catalog import presets
-from src.preset.nightbook import ANY_COLUMN, BOOK_LEVELS, LETTER_MODES, SOURCES, Run, describe, job_from, summarize
+from src.preset import nightbook
+from src.preset.nightbook import Run, describe, job_from, summarize
 from src.run.claims import Claimer
 from src.run.loop import RunLoop
 from src.tasks.BaseCombatTask import BaseCombatTask
@@ -40,36 +40,14 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         for unused in ("轮次", "随机游走"):
             self.default_config.pop(unused, None)
             self.config_description.pop(unused, None)
-        self.default_config.update({
-            "来源": SOURCES[0],
-            "等级": f"Lv.{BOOK_LEVELS[1]}",
-            "第几个": 1,
-            "密函": T.LETTER_COLUMNS[0],
-            "密函委托": "任意",
-            "没有密函就跳过": False,
-            "等委托最多几小时": 0,
-            "每局轮次": 3,
-            "刷几次": 0,
-            "打完领奖": True,
-        })
+        params = nightbook.SIGNATURE
+        self.default_config.update(params.defaults())
+        self.config_description.update(params.descriptions())
         self.config_description.update({
-            "来源": "选择从哪里进：夜航手册的某一行、委托页的「扼守/无尽」，或委托密函里的无尽委托",
-            "等级": "选「委托 扼守」时只有 Lv.40 到 Lv.80",
-            "第几个": "夜航手册当前等级里从上往下第几行",
-            "密函": "进哪一栏的委托密函；「任意」选还有密函且有这个委托的第一栏，密函每小时轮换",
-            "密函委托": "同一栏里有几个无尽委托时选哪个；「任意」选最上面的一个",
-            "没有密函就跳过": "密函用完或暂时没有要找的委托时，不算失败；结束这个任务，流程继续下一步",
-            "等委托最多几小时": "没有要找的委托时，回大世界等整点轮换，最多等这么多小时；0 为不等",
-            "每局轮次": "每局打几轮后结算。大于 1 时开游戏自动轮次；为 1 时关掉，打完第一轮就撤离",
-            "刷几次": "一共打几局，打完回大世界；0 为不限",
-            "打完领奖": "领历练、协会、吟游诗集带红点的奖励：每局打完后领（最多每半小时一次），全部打完再领一次",
             "超时时间": "扼守一个波次或驱离一整局超过这个秒数，就放弃重开",
             "挂机模式": "驱离、驱逐和避险开局怎么站位",
         })
-        self.config_type["来源"] = {"type": "drop_down", "options": SOURCES}
-        self.config_type["密函"] = {"type": "drop_down", "options": list(T.LETTER_COLUMNS) + [ANY_COLUMN]}
-        self.config_type["密函委托"] = {"type": "drop_down", "options": list(LETTER_MODES)}
-        self.config_type["等级"] = {"type": "drop_down", "options": [f"Lv.{lv}" for lv in BOOK_LEVELS]}
+        self.config_type.update(params.types())
         self._nav = None
 
     @property

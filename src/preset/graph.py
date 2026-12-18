@@ -1,9 +1,9 @@
 """预设：一件事拆成几个块，每个块跑完报一个结果，结果决定下一个块。
 
 预设是数据：
-    {"name": ..., "host": 跑它的任务类名, "start": 第一个块, "settings": {设置名: 值},
+    {"name": ..., "kind": 块和参数从哪一类来, "start": 第一个块, "settings": {设置名: 值},
      "blocks": {块名: {"do": 块的种类, "with": {参数: 值}, "on": {结果: 下一个块}}}}
-settings 是这个预设定死的设置，盖在任务自己的设置上。写了 "base": 另一个文件 时，没写的都用那个文件的，
+settings 是这个预设定死的设置，盖在任务自己的设置上，名字和值都要是这一类声明过的参数。写了 "base": 另一个文件 时，没写的都用那个文件的，
 settings 叠在它的上面。参数的值写成 "$设置名" 时从设置里取。下一个块写 完成、跳过 或 失败 时整件事就此结束；
 失败的原因由报出结果的块记在 run.why 里。
 
@@ -12,6 +12,7 @@ settings 叠在它的上面。参数的值写成 "$设置名" 时从设置里取
 import json
 import os
 
+from src.step.params import ParamError
 from src.step.result import FAILED, RAN, SKIPPED, Failed, Result
 
 # 预设数据里写的是 完成，交给流程时就是这一步 跑了
@@ -26,10 +27,11 @@ class PresetError(Exception):
 
 
 class Preset:
-    def __init__(self, raw, kinds):
-        """kinds：块的种类名 -> 函数 (run, **参数) -> 结果。"""
+    def __init__(self, raw, kinds, signature=None, kind='', host=''):
+        """kinds：块的种类名 -> 函数 (run, **参数) -> 结果。signature：这一类收的参数，给了就按它检查。"""
         self.name = raw.get('name', '')
-        self.host = raw.get('host', '')
+        self.kind, self.host = kind, host
+        self.signature = signature
         self.settings = dict(raw.get('settings') or {})
         self.start = raw.get('start')
         self.blocks = raw.get('blocks') or {}
@@ -47,6 +49,18 @@ class Preset:
             for outcome, nxt in (block.get('on') or {}).items():
                 if nxt not in self.blocks and nxt not in ENDS:
                     raise PresetError(f"预设 {self.name} 的块 {name} 在结果 {outcome} 后指向的 {nxt} 不存在")
+        if self.signature is not None:
+            self.check_params()
+
+    def check_params(self):
+        try:
+            self.signature.check(self.settings)
+        except ParamError as e:
+            raise PresetError(f"预设 {self.name} 的设置「{e.key}」：{e}")
+        for name, block in self.blocks.items():
+            for arg, value in (block.get('with') or {}).items():
+                if isinstance(value, str) and value.startswith('$') and value[1:] not in self.signature:
+                    raise PresetError(f"预设 {self.name} 的块 {name} 的参数 {arg} 引用的设置「{value[1:]}」不存在")
 
     def args(self, block, settings):
         return {k: settings.get(v[1:]) if isinstance(v, str) and v.startswith('$') else v

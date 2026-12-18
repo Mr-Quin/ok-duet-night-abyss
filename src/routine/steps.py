@@ -19,6 +19,7 @@
 import re
 from dataclasses import dataclass, field
 
+from src.step.params import ParamError, Signature
 from src.step.result import FACTS, LETTER_FACTS, fact_text
 
 VERSION = 2
@@ -308,27 +309,10 @@ def _check_letter_facts(steps, presets):
 
 
 def _check_value(where, spec, key, value):
-    where = f'{where} {spec.title} 的「{key}」'
-    if key not in spec.defaults:
-        raise StepError(f'{where}：这个任务没有设置「{key}」')
-    default = spec.defaults[key]
-    # bool 是 int 的子类，要先单独判断
-    if isinstance(default, bool):
-        ok = isinstance(value, bool)
-    elif isinstance(default, int):
-        ok = isinstance(value, int) and not isinstance(value, bool)
-    elif isinstance(default, float):
-        ok = isinstance(value, (int, float)) and not isinstance(value, bool)
-        value = float(value) if ok else value
-    else:
-        ok = isinstance(value, type(default))
-    if not ok:
-        raise StepError(f'{where}：应为 {type(default).__name__}，现在是 {value!r}')
-    type_spec = spec.types.get(key) or {}
-    options = type_spec.get('options')
-    if options is not None and value not in options:
-        raise StepError(f'{where}：{value!r} 不在可选项里（{"、".join(map(str, options))}）')
-    low, high = type_spec.get('min'), type_spec.get('max')
-    if low is not None and value < low or high is not None and value > high:
-        raise StepError(f'{where}：{value!r} 超出 {low} 到 {high}')
-    return value
+    signature = Signature.from_config(spec.defaults, spec.types)
+    if key not in signature:
+        raise StepError(f'{where} {spec.title}：没有设置「{key}」')
+    try:
+        return signature.check_value(key, value)
+    except ParamError as e:
+        raise StepError(f'{where} {spec.title} 的「{key}」：{e}')

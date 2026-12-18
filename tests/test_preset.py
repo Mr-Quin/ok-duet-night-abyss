@@ -126,7 +126,7 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual(coins.settings, {'来源': '委托 扼守', '等级': 'Lv.70'})
 
     def test_a_preset_can_reuse_another_and_pin_settings(self):
-        base = {'name': '底', 'host': 'H', 'start': 'A', 'settings': {'来源': '夜航手册', '刷几次': 3},
+        base = {'name': '底', 'kind': 'K', 'start': 'A', 'settings': {'来源': '夜航手册', '刷几次': 3},
                 'blocks': {'A': {'do': 'a', 'on': {'好了': '完成'}}}}
         files = {'base.json': base,
                  'top.json': {'name': '顶', 'base': 'base.json', 'settings': {'等级': 'Lv.65', '刷几次': 1}}}

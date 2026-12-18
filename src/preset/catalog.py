@@ -1,10 +1,11 @@
-"""presets 文件夹里的所有预设，按名字认。块的种类由跑它的任务决定。"""
+"""presets 文件夹里的所有预设，按名字认。块和参数由预设写的 kind 决定，ok-script 里由 HOSTS 里的任务来跑。"""
 import os
 
 from src.preset import nightbook
 from src.preset.graph import HERE, Preset, PresetError, read
 
-KINDS = {'AutoNightbookTask': nightbook.KINDS}
+KINDS = {'夜航手册': nightbook}
+HOSTS = {'夜航手册': 'AutoNightbookTask'}
 
 
 def presets():
@@ -13,7 +14,9 @@ def presets():
         if not file.endswith('.json'):
             continue
         raw = read(file)
-        if raw.get('host') not in KINDS:
-            raise PresetError(f"预设 {file} 指定的任务 {raw.get('host')} 不能跑预设")
-        found[raw['name']] = Preset(raw, KINDS[raw['host']])
+        kind = raw.get('kind')
+        if kind not in KINDS:
+            raise PresetError(f"预设 {file} 的种类 {kind} 不认识，只有{'、'.join(KINDS)}")
+        module = KINDS[kind]
+        found[raw['name']] = Preset(raw, module.KINDS, module.SIGNATURE, kind, HOSTS[kind])
     return found
