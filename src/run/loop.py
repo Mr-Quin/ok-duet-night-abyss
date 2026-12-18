@@ -69,14 +69,17 @@ def task_keys(task):
 
 class RunLoop:
     def __init__(self, task, nav, job, observer=None, clock=time.time, behaviours=BEHAVIOURS, between_runs=None,
-                 mission=None, skills=None, keys=None, stops=()):
+                 mission=None, skills=None, keys=None, stops=(), settings=None, checkpoint=None, info=None):
         """between_runs：一局打完后调用（最多每 CLAIM_EVERY 秒一次），可以随意导航，之后重新进关卡。
 
         mission 管开局、弹窗和撤离的按钮（见 mission.py），skills 按技能槽放技能（见 skills.py），
         不给时用任务的「全局任务设定」和「全局技能设定」。keys 是各种按键，不给时从任务的按键设置里读。
         stops 是表示有人叫停的异常，碰到时不重试、直接往外抛。
+        settings 是这次跑用的设置，不给就用任务自己的；checkpoint(slug, text) 和 info 字典是记检查点、记进度的去处，
+        不给就走任务自己的。
         """
         self.task, self.nav, self.job = task, nav, job
+        self.sink, self.info = checkpoint, info
         self.between_runs = between_runs
         self.between_at = float('-inf')
         self.behaviours = behaviours
@@ -84,9 +87,8 @@ class RunLoop:
         self.mission = mission or MissionControl(self.observer.dev, task.commission_config, log=task.log_info)
         keys = keys if keys is not None else task_keys(task)
         self.skills = skills or Skills(self.observer.dev, task.commission_skill_config, keys, clock)
-        self.kit = Kit(self.observer.dev, self.mission, self.skills, keys, getattr(task, 'config', {}), clock,
-                       task.log_info,
-                       lambda slug, text: checkpoint(task, f'run{self.runs_done + 1}-{slug}', text))
+        self.kit = Kit(self.observer.dev, self.mission, self.skills, keys, settings if settings is not None else getattr(task, 'config', {}),
+                       clock, task.log_info, lambda slug, text: self.record(f'run{self.runs_done + 1}-{slug}', text))
         self.stops = (JobStopped,) + tuple(stops)
         self.clock = clock
         self.behaviour = None
@@ -104,6 +106,18 @@ class RunLoop:
         self.failures = 0
         # 每一局怎么结束的：(打完|失败|放弃, 打完几轮)
         self.runs = []
+
+    def record(self, slug, text):
+        if self.sink is not None:
+            self.sink(slug, text)
+        else:
+            checkpoint(self.task, slug, text)
+
+    def info_set(self, key, value):
+        if self.info is not None:
+            self.info[key] = value
+        else:
+            self.task.info_set(key, value)
 
     def enter(self):
         self.nav.go(self.job.target)
@@ -135,7 +149,7 @@ class RunLoop:
                     raise
                 except Exception as e:
                     self.failures += 1
-                    checkpoint(self.task, f'run{self.runs_done + 1}-{state}-error', f"{state} 处理出错：{e}")
+                    self.record(f'run{self.runs_done + 1}-{state}-error', f"{state} 处理出错：{e}")
                     if self.failures >= MAX_FAILURES:
                         raise JobStopped(f"{state} 连续出错 {self.failures} 次：{e}，先停止") from e
                     self.task.log_info("重新导航到关卡")
@@ -171,7 +185,7 @@ class RunLoop:
             self.failures = 0
             self.rounds_seen = 0
             self.left = False
-            checkpoint(self.task, f'run{self.runs_done + 1}-start', f"第 {self.runs_done + 1} 局开始（{self.mode}）")
+            self.record(f'run{self.runs_done + 1}-start', f"第 {self.runs_done + 1} 局开始（{self.mode}）")
             if not self.behaviour.begin():
                 self.gave_up()
         elif not self.behaviour.tick():
@@ -180,7 +194,7 @@ class RunLoop:
 
     def gave_up(self):
         self.runs.append(('放弃', self.rounds_seen))
-        checkpoint(self.task, f'run{self.runs_done + 1}-gave-up', f"第 {self.runs_done + 1} 局放弃，已打完 {self.rounds_seen} 轮")
+        self.record(f'run{self.runs_done + 1}-gave-up', f"第 {self.runs_done + 1} 局放弃，已打完 {self.rounds_seen} 轮")
         self.live = False
         # 打完过轮次的局奖励已经到手，只有一轮都没打完就放弃的才算连续失败
         self.give_ups = 0 if self.rounds_seen else self.give_ups + 1
@@ -207,9 +221,9 @@ class RunLoop:
         self.fought = False
         self.failures = 0
         self.rounds_seen += 1
-        self.task.info_set("当前轮次", self.rounds_seen)
+        self.info_set("当前轮次", self.rounds_seen)
         self.behaviour.next_round()
-        checkpoint(self.task, f'run{self.runs_done + 1}-round{self.rounds_seen}',
+        self.record(f'run{self.runs_done + 1}-round{self.rounds_seen}',
                    f"第 {self.runs_done + 1} 局第 {self.rounds_seen} 轮已完成")
 
     def game_goes_on(self, now):
@@ -220,7 +234,7 @@ class RunLoop:
         self.count_round()
         if not self.due(now) or self.game_goes_on(now):
             return
-        checkpoint(self.task, f'run{self.runs_done + 1}-leave',
+        self.record(f'run{self.runs_done + 1}-leave',
                    "轮次弹窗没有自动继续，撤离" if self.hands_off else f"已打完 {self.rounds_seen} 轮，撤离")
         self.mission.retreat()
         self.left = True
@@ -265,14 +279,14 @@ class RunLoop:
         self.live = False
         if self.mission.lost():
             self.runs.append(('失败', self.rounds_seen))
-            checkpoint(self.task, f'run{self.runs_done + 1}-lost',
+            self.record(f'run{self.runs_done + 1}-lost',
                        f"第 {self.runs_done + 1} 局失败，已打完 {self.rounds_seen} 轮")
             raise RunLost(f"第 {self.runs_done + 1} 局失败（游戏显示「再接再厉」），已打完 {self.rounds_seen} 轮")
         self.runs.append(('打完', self.rounds_seen))
         self.runs_done += 1
         self.give_ups = 0
         self.give_ups_since_result = 0
-        checkpoint(self.task, f'run{self.runs_done}-done',
+        self.record(f'run{self.runs_done}-done',
                    f"第 {self.runs_done} 局结算，完成 {self.runs_done}/{self.job.runs or '不限'} 次，共打完 {self.rounds_seen} 轮")
 
     def on_start(self, now):
@@ -309,7 +323,7 @@ class RunLoop:
                 self.finish_run()
                 if self.done():
                     return True
-            checkpoint(self.task, f'run{self.runs_done + 1}-stalled', f"认不出的画面停了 {STALL_SECONDS} 秒，重新导航到关卡")
+            self.record(f'run{self.runs_done + 1}-stalled', f"认不出的画面停了 {STALL_SECONDS} 秒，重新导航到关卡")
             self.enter()
             self.renavigated_at = self.clock()
 

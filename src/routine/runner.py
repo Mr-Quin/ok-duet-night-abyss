@@ -4,7 +4,7 @@
 流程自己一直是 executor 的 current_task，停止和暂停都跟着流程走。
 
 每一步交回一个 Result（失败时抛 Failed），里面的事实和结果写进上下文，循环的结束条件和「如果」读它。
-子任务的 run() 或 run_preset() 返回 Result；什么都不返回就算跑了，没有别的事实。
+子任务的 run() 或 call_preset() 返回 Result；什么都不返回就算跑了，没有别的事实。
 """
 import datetime
 import time
@@ -110,28 +110,38 @@ class _Run:
                 self.decide(step, label)
 
     def task(self, step, label):
-        preset = self.presets[step.preset] if isinstance(step, PresetStep) else None
-        child = self.tasks[preset.host if preset else step.task]
+        if isinstance(step, PresetStep):
+            return self.preset(step, label)
+        child = self.tasks[step.task]
         saved_config, saved_info = child.config, child.info
         # 临时设置只放在这份副本里：ok-script 的 Config 一赋值就写盘
         child.config = dict(saved_config)
-        if preset:
-            child.config.update(preset.settings)
         child.config.update(step.overrides)
         child.info = self.routine.info
         child.evidence = getattr(self.routine, 'evidence', None)
-        title = preset.name if preset else child.name
+        title = child.name
         about = getattr(child, 'summary', None)
         if about is not None:
             title = f'{title}（{about(child.config)}）'
-
-        def run():
-            return child.run_preset(preset.name) if preset else child.run()
         try:
-            self.attempt(label, preset.name if preset else child.name, run, starting=title)
+            self.attempt(label, child.name, child.run, starting=title)
         finally:
             child.config, child.info = saved_config, saved_info
             child.evidence = None
+
+    def preset(self, step, label):
+        preset = self.presets[step.preset]
+        child = self.tasks[preset.host]
+        title = preset.name
+        about = getattr(child, 'summary', None)
+        if about is not None:
+            title = f'{title}（{about({**child.config, **preset.settings, **step.overrides})}）'
+
+        def run():
+            return child.call_preset(preset.name, dict(step.overrides),
+                                     checkpoint=lambda slug, text: checkpoint(self.routine, slug, text),
+                                     info=self.routine.info)
+        self.attempt(label, preset.name, run, starting=title)
 
     def attempt(self, label, title, fn, starting=None):
         result = StepResult(label, title)
