@@ -3,10 +3,10 @@
 存成 {'version': 2, 'steps': [...]}，每一项是下面一种：
   {'task': 任务类名, 'overrides': {设置名: 值}}
   {'preset': 预设名, 'overrides': {设置名: 值}}    用跑这个预设的任务跑预设，设置按那个任务的检查
-  {'check': '委托密函'}                         看一眼委托密函，记下有没有无尽委托、还有没有密函
+  {'check': 检查名}                             去游戏里看一眼，记下看到的事实；有哪些检查见 checks.py
   {'wait': {'minutes': 分钟}}                   回大世界等一段时间
   {'wait': {'until': 条件, 'every': 分钟, 'most': 分钟}}
-                                                每隔 every 分钟（0 为每次整点轮换后）看一次委托密函，
+                                                每隔 every 分钟（0 为每次整点轮换后）去看条件用到的检查，
                                                 条件满足就往下走，最多等 most 分钟
   {'loop': {'times': 次, 'hours': 小时, 'until_time': 'HH:MM', 'until': 条件}, 'steps': [...]}
                                                 重复里面的步骤，任一个结束条件满足就停
@@ -19,14 +19,14 @@
 import re
 from dataclasses import dataclass, field
 
+from src.routine.checks import CHECKS, WRITER, probes_for
 from src.step.params import ParamError, Signature
-from src.step.result import FACTS, LETTER_FACTS, fact_text
+from src.step.result import FACTS, RESULT, fact_text
 
 VERSION = 2
 ALLOWED = ('AutoDailyClaimTask',)
 # 存下来的这些 task 步骤读出来就是对应的预设
 MIGRATED = {'AutoNightbookTask': '自动夜航手册'}
-CHECKS = ('委托密函',)
 BREAK, NEXT_ROUND, END = '结束循环', '下一轮', '结束流程'
 ACTIONS = (BREAK, NEXT_ROUND, END)
 MAX_LOOP_DEPTH = 2
@@ -71,7 +71,7 @@ class PresetStep:
 
 @dataclass(frozen=True)
 class Check:
-    what: str = CHECKS[0]
+    what: str = '委托密函'
 
 
 @dataclass(frozen=True)
@@ -154,7 +154,7 @@ def parse_steps(raw, specs, presets=None):
         raise StepError('流程格式不对：steps 应为列表')
     known = _Known(specs, presets or {})
     steps = _parse_list(items, known, '', 0)
-    _check_letter_facts(steps, known.presets)
+    _check_sources(steps, known.presets)
     return steps
 
 
@@ -241,14 +241,18 @@ def _parse_wait(where, raw):
     if minutes:
         return Wait(minutes=minutes)
     cond = _parse_cond(where, until)
-    others = [name for name, _ in cond if name not in LETTER_FACTS]
+    others = [name for name, _ in cond if name not in WRITER]
     if others:
-        raise StepError(f'{where}：等待条件只能用委托密函里的（{"、".join(LETTER_FACTS)}），'
+        raise StepError(f'{where}：等待条件只能用检查读得到的（{"、".join(WRITER)}），'
                         f'不能用{"、".join(others)}')
     most = _count(where, raw, 'most', '最多等多少分钟')
     if not most:
         raise StepError(f'{where}：等条件时要给最多等几分钟')
-    return Wait(until=cond, every=_count(where, raw, 'every', '隔几分钟看一次'), most=most)
+    every = _count(where, raw, 'every', '隔几分钟看一次')
+    still = [p.name for p in probes_for(name for name, _ in cond) if not p.rotates]
+    if not every and still:
+        raise StepError(f'{where}：{"、".join(still)}不会整点轮换，要给隔几分钟看一次')
+    return Wait(until=cond, every=every, most=most)
 
 
 def _parse_loop(label, where, item, known, depth):
@@ -301,22 +305,37 @@ def walk(steps):
             yield from walk(s.steps)
 
 
-def writes_letter_facts(preset, overrides):
-    if preset.facts is None:
-        return False
-    return any(name in LETTER_FACTS for name in preset.facts({**preset.settings, **overrides}))
+def writes(step, presets):
+    """这一步跑完会写进上下文的事实名，上一步结果不算。"""
+    if isinstance(step, Check):
+        return set(CHECKS[step.what].facts)
+    if isinstance(step, Wait):
+        return {n for p in probes_for(name for name, _ in step.until) for n in p.facts}
+    if isinstance(step, PresetStep):
+        preset = presets[step.preset]
+        return set(preset.facts({**preset.settings, **step.overrides})) if preset.facts else set()
+    return set()
 
 
-def _check_letter_facts(steps, presets):
-    reads = any(isinstance(s, (Check, Wait)) and (isinstance(s, Check) or s.until) or
-                isinstance(s, PresetStep) and writes_letter_facts(presets[s.preset], s.overrides) for s in walk(steps))
-    if reads:
-        return
+def reads(step):
+    cond = step.when if isinstance(step, If) else step.until if isinstance(step, (Loop, Wait)) else ()
+    return [name for name, _ in cond]
+
+
+def _check_sources(steps, presets):
+    """条件里的事实要有步骤写。只看流程里有没有，不看先后。"""
+    written = set().union(*(writes(s, presets) for s in walk(steps)))
     for s in walk(steps):
-        cond = s.when if isinstance(s, If) else s.until if isinstance(s, Loop) else ()
-        for name, _ in cond:
-            if name in LETTER_FACTS:
-                raise StepError(f'条件「{name}」要先看委托密函才知道；流程里需要先加「检查委托密函」或来源是委托密函的预设')
+        if isinstance(s, Wait):
+            continue
+        for name in reads(s):
+            if name == RESULT or name in written:
+                continue
+            probe = WRITER.get(name)
+            if probe is None:
+                raise StepError(f'条件「{name}」没有哪一步会读到')
+            raise StepError(f'条件「{name}」要先检查{probe.name}才知道；流程里需要先加「检查{probe.name}」，'
+                            f'或加会读到它的预设')
 
 
 def _check_value(where, spec, key, value):

@@ -7,13 +7,14 @@ from qfluentwidgets import (BodyLabel, ComboBox, FluentIcon, LineEdit, ListWidge
                             SpinBox, SubtitleLabel)
 
 from ok.ui.qt.tasks.ConfigItemFactory import config_widget
+from src.routine.checks import CHECKS, WRITER
 from src.routine.steps import (ACTIONS, ALLOWED, BREAK, Check, If, Loop, PresetStep, Step, StepError, Wait, describe,
                                dump_steps, parse_steps, spec_of)
-from src.step.result import ENDLESS, FACTS, LETTER_FACTS, LETTERS_LEFT
+from src.step.result import ENDLESS, FACTS, LETTERS_LEFT
 
 # 这些控件不是存一个值的，放进一步的设置里没有意义
 SKIPPED_TYPES = ('button', 'global')
-BLOCKS = (('检查委托密函', 'check'), ('等待', 'wait'), ('循环', 'loop'), ('如果', 'if'))
+BLOCKS = (('检查', 'check'), ('等待', 'wait'), ('循环', 'loop'), ('如果', 'if'))
 INDENT = '    '
 PRESET = 'preset:'
 
@@ -88,7 +89,7 @@ class BlockNode:
     def step(self, children=()):
         f = self.fields
         if self.kind == 'check':
-            return Check()
+            return Check(f['what'])
         if self.kind == 'wait':
             if f['mode'] == 'minutes':
                 return Wait(minutes=f['minutes'])
@@ -110,6 +111,8 @@ def new_fields(kind):
         return {'times': 0, 'hours': 4, 'until_time': '', 'until': []}
     if kind == 'if':
         return {'when': [[LETTERS_LEFT, '否']], 'then': BREAK}
+    if kind == 'check':
+        return {'what': next(iter(CHECKS))}
     return {}
 
 
@@ -120,7 +123,7 @@ def node_of(step, tasks, presets=None, hosts=None):
     if isinstance(step, Step):
         return TaskNode(tasks[step.task], StepSettings(tasks[step.task], step.overrides))
     if isinstance(step, Check):
-        return BlockNode('check')
+        return BlockNode('check', {'what': step.what})
     rows = lambda c: [[name, value] for name, value in c]
     if isinstance(step, Wait):
         fields = new_fields('wait')
@@ -218,12 +221,14 @@ class BlockForm(QWidget):
         self.layout_ = QVBoxLayout(self)
         f = node.fields
         if node.kind == 'check':
-            self.note('打开委托密函页签看一眼，记下还有密函的栏里有没有无尽委托；不进委托')
+            names = list(CHECKS)
+            self.what = self.combo('看什么', names, names.index(f['what']), self.set_check)
+            self.about = self.note(CHECKS[f['what']].about)
         elif node.kind == 'wait':
             self.mode = self.combo('怎么等', ['等一段时间', '等到条件满足'], 0 if f['mode'] == 'minutes' else 1,
                                    self.set_mode)
             self.minutes = self.spin('等几分钟', f, 'minutes', 1, 24 * 60)
-            self.conds = self.conditions('等到任一条件成立（会先看委托密函）', f['until'], LETTER_FACTS)
+            self.conds = self.conditions('等到任一条件成立（每次先去看条件用到的检查）', f['until'], WRITER)
             self.every = self.spin('隔多少分钟检查一次；0 表示等整点轮换后再检查', f, 'every', 0, 24 * 60)
             self.most = self.spin('最多等多少分钟；到点往下走，结果记为「跳过」', f, 'most', 1, 24 * 60)
             self.show_mode()
@@ -247,6 +252,12 @@ class BlockForm(QWidget):
         label = BodyLabel(text, self)
         label.setWordWrap(True)
         self.layout_.addWidget(label)
+        return label
+
+    def set_check(self, index):
+        name = list(CHECKS)[index]
+        self.about.setText(CHECKS[name].about)
+        self.set('what', name)
 
     def label(self, text):
         label = BodyLabel(text, self)
