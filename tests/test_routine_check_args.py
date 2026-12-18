@@ -132,6 +132,10 @@ class TestReadingOneColumn(unittest.TestCase):
     def test_one_column_without_the_mode(self):
         self.assertEqual(letter_facts(letters_board(), 密函='魔之楔'), {'有无尽委托': '否', '密函还有': '是'})
 
+    def test_a_column_whose_name_was_not_read_is_not_taken_as_empty(self):
+        scr = board(('角色', 0.15, 0.4), ('持有数 3', 0.15, 0.43), ('探险/无尽', 0.1, 0.72))
+        self.assertIsNone(letter_facts(scr, 密函='武器'))
+
     def test_the_game_passes_the_args_on(self):
         nav = FakeNav([letters_board()])
         self.assertEqual(Game(lambda: nav).letters(密函='武器'), {'有无尽委托': '否', '密函还有': '否'})

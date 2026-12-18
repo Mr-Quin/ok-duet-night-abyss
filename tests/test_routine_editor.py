@@ -213,6 +213,10 @@ class TestRoutineEditor(TaskTestCase):
         reopened = self.editor()
         reopened.list.setCurrentRow(1)
         self.assertEqual(reopened.form.args['密函委托'].currentText(), '扼守')
+        reopened.form.args['密函委托'].setCurrentText('任意')
+        self.assertEqual(self.labels(reopened)[1], '2. 检查委托密函')
+        self.assertTrue(reopened.validate(), reopened.error.text())
+        self.assertEqual(self.saved()[1], {'check': '委托密函'})
 
     def test_a_check_without_settings_hides_them(self):
         editor = self.editor()
