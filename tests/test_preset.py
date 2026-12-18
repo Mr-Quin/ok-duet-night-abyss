@@ -7,6 +7,7 @@ from src.preset import nightbook as B
 from src.preset import catalog
 from src.preset.graph import Preset, PresetError, read
 from src.run.loop import GaveUpTooOften, RunLost, UnsupportedMission
+from src.step.params import Param, Signature
 from src.step.result import Failed
 
 
@@ -87,12 +88,35 @@ class TestGraph(unittest.TestCase):
                 Preset(raw, k)
 
 
+    def test_with_a_signature_settings_and_references_are_checked_on_load(self):
+        k, _ = kinds(a=['好了'])
+        sig = Signature([Param('打完领奖', True), Param('来源', '夜航手册', options=('夜航手册',))])
+        block = {'do': 'a', 'with': {'领': '$打完领奖'}, 'on': {'好了': '完成'}}
+        Preset({'start': 'A', 'settings': {'来源': '夜航手册'}, 'blocks': {'A': block}}, k, sig)
+        for raw, text in (({'start': 'A', 'blocks': {'A': dict(block, **{'with': {'领': '$打完领将'}})}}, '打完领将'),
+                          ({'start': 'A', 'settings': {'刷几次': 1}, 'blocks': {'A': block}}, '刷几次'),
+                          ({'start': 'A', 'settings': {'来源': '密函'}, 'blocks': {'A': block}}, '来源')):
+            with self.subTest(raw=raw), self.assertRaisesRegex(PresetError, text):
+                Preset(raw, k, sig)
+
+
 class TestCatalog(unittest.TestCase):
 
     def test_every_preset_file_loads_with_the_blocks_of_its_task(self):
         found = catalog.presets()
         self.assertIn('自动夜航手册', found)
         self.assertEqual(found['自动夜航手册'].host, 'AutoNightbookTask')
+
+    def test_presets_take_the_parameters_their_kind_declares(self):
+        for name, preset in catalog.presets().items():
+            with self.subTest(preset=name):
+                self.assertEqual(preset.kind, '夜航手册')
+                self.assertIs(preset.signature, B.SIGNATURE)
+
+    def test_the_nightbook_parameters_keep_their_defaults(self):
+        self.assertEqual(B.SIGNATURE.defaults(), {
+            '来源': '夜航手册', '等级': 'Lv.30', '第几个': 1, '密函': T.LETTER_COLUMNS[0], '密函委托': '任意',
+            '没有密函就跳过': False, '等委托最多几小时': 0, '每局轮次': 3, '刷几次': 0, '打完领奖': True})
 
     def test_the_coin_preset_runs_commission_defence_on_the_nightbook_blocks(self):
         found = catalog.presets()
@@ -102,7 +126,7 @@ class TestCatalog(unittest.TestCase):
         self.assertEqual(coins.settings, {'来源': '委托 扼守', '等级': 'Lv.70'})
 
     def test_a_preset_can_reuse_another_and_pin_settings(self):
-        base = {'name': '底', 'host': 'H', 'start': 'A', 'settings': {'来源': '夜航手册', '刷几次': 3},
+        base = {'name': '底', 'kind': 'K', 'start': 'A', 'settings': {'来源': '夜航手册', '刷几次': 3},
                 'blocks': {'A': {'do': 'a', 'on': {'好了': '完成'}}}}
         files = {'base.json': base,
                  'top.json': {'name': '顶', 'base': 'base.json', 'settings': {'等级': 'Lv.65', '刷几次': 1}}}

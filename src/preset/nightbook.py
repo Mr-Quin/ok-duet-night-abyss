@@ -6,6 +6,7 @@ from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry
 from src.nav import screens as S
 from src.nav import text_zh as T
 from src.run.loop import Job, JobStopped, UnsupportedMission, outcome_text
+from src.step.params import Param, Signature
 from src.step.result import ENDLESS, LETTERS_LEFT
 
 SOURCES = ["夜航手册", "委托 扼守", "委托密函"]
@@ -16,6 +17,22 @@ LETTER_MODES = {'任意': T.ENDLESS, '扼守': MODE, '探险': '探险/无尽'}
 # 委托密函整点轮换，多等一分钟免得赶在换好之前
 LETTER_ROTATION = 3600
 ROTATION_GRACE = 60
+
+SIGNATURE = Signature([
+    Param("来源", SOURCES[0], "选择从哪里进：夜航手册的某一行、委托页的「扼守/无尽」，或委托密函里的无尽委托",
+          options=tuple(SOURCES)),
+    Param("等级", f"Lv.{BOOK_LEVELS[1]}", "选「委托 扼守」时只有 Lv.40 到 Lv.80",
+          options=tuple(f"Lv.{lv}" for lv in BOOK_LEVELS)),
+    Param("第几个", 1, "夜航手册当前等级里从上往下第几行"),
+    Param("密函", T.LETTER_COLUMNS[0], "进哪一栏的委托密函；「任意」选还有密函且有这个委托的第一栏，密函每小时轮换",
+          options=tuple(T.LETTER_COLUMNS) + (ANY_COLUMN,)),
+    Param("密函委托", "任意", "同一栏里有几个无尽委托时选哪个；「任意」选最上面的一个", options=tuple(LETTER_MODES)),
+    Param("没有密函就跳过", False, "密函用完或暂时没有要找的委托时，不算失败；结束这个任务，流程继续下一步"),
+    Param("等委托最多几小时", 0, "没有要找的委托时，回大世界等整点轮换，最多等这么多小时；0 为不等"),
+    Param("每局轮次", 3, "每局打几轮后结算。大于 1 时开游戏自动轮次；为 1 时关掉，打完第一轮就撤离"),
+    Param("刷几次", 0, "一共打几局，打完回大世界；0 为不限"),
+    Param("打完领奖", True, "领历练、协会、吟游诗集带红点的奖励：每局打完后领（最多每半小时一次），全部打完再领一次"),
+])
 
 
 @dataclass
