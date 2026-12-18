@@ -114,8 +114,8 @@ class RunLoop:
         if type(self.behaviour) is not kind:
             self.behaviour = kind(self.kit)
         self.hands_off = self.job.rounds > 1
-        # 自动轮次 N 是这一局一共打 N 轮，轮次弹窗第一轮后就显示 1/N；0 是关掉
-        self.nav.set_auto_rounds(self.job.rounds if self.hands_off else 0)
+        # 自动轮次 N 是打完第一轮后再自动继续 N 次，弹窗上 N/N 时还会继续一轮，所以一局一共 N+1 轮；0 是关掉
+        self.nav.set_auto_rounds(self.job.rounds - 1 if self.hands_off else 0)
         self.live = False
 
     def run(self):

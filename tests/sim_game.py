@@ -114,7 +114,8 @@ class SimGame:
     def start(self):
         self.calls.append('start')
         if self.phase in ('start', 'result'):
-            self.auto_left = max(0, self.auto - 1)
+            # 自动轮次设成 N，游戏打完第一轮后还会自己继续 N 次，弹窗上 N/N 时也还会继续
+            self.auto_left = self.auto
             self.rounds_played = 0
             self.go_to('manual')
 
