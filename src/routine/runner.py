@@ -108,7 +108,7 @@ class _Run:
             elif isinstance(step, Loop):
                 self.loop(step, label, deadline)
             elif isinstance(step, If):
-                self.decide(step, label)
+                self.decide(step, label, deadline)
 
     def task(self, step, label):
         if isinstance(step, PresetStep):
@@ -230,8 +230,14 @@ class _Run:
             break
         checkpoint(self.routine, f'step{label}-end', f'第 {label} 步循环结束：{why}，共 {rounds} 次')
 
-    def decide(self, step, label):
+    def decide(self, step, label, deadline):
         if not self.met(step.when):
+            if step.steps:
+                checkpoint(self.routine, f'step{label}-if', f'第 {label} 步：条件不满足，跳过里面的步骤')
+            return
+        if step.steps:
+            checkpoint(self.routine, f'step{label}-if', f'第 {label} 步：条件满足，跑里面的步骤')
+            self.block(step.steps, f'{label}.', deadline)
             return
         checkpoint(self.routine, f'step{label}-if', f'第 {label} 步：条件满足，执行 {step.then}')
         raise {BREAK: _Break, NEXT_ROUND: _NextRound, END: _End}[step.then]()
