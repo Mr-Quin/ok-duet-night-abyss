@@ -16,6 +16,8 @@ from src.step.result import ENDLESS, FACTS, LETTERS_LEFT
 SKIPPED_TYPES = ('button', 'global')
 BLOCKS = (('检查', 'check'), ('等待', 'wait'), ('循环', 'loop'), ('如果', 'if'))
 INDENT = '    '
+RUN = '执行里面的步骤'
+THEN = (RUN,) + ACTIONS
 PRESET = 'preset:'
 
 
@@ -79,7 +81,7 @@ class PresetNode(TaskNode):
 
 
 class BlockNode:
-    """检查、等待、循环或「如果」，fields 是表单改的值，循环的 children 是里面的步骤。"""
+    """检查、等待、循环或「如果」，fields 是表单改的值，循环和「如果」的 children 是里面的步骤。"""
 
     def __init__(self, kind, fields=None, children=None):
         self.kind = kind
@@ -97,7 +99,12 @@ class BlockNode:
         if self.kind == 'loop':
             return Loop(tuple(children), times=f['times'], hours=f['hours'], until_time=f['until_time'].strip(),
                         until=cond(f['until']))
+        if f['then'] == RUN:
+            return If(cond(f['when']), steps=tuple(children))
         return If(cond(f['when']), f['then'])
+
+    def holds_steps(self):
+        return self.kind == 'loop' or self.kind == 'if' and self.fields['then'] == RUN
 
 
 def cond(rows):
@@ -135,11 +142,18 @@ def node_of(step, tasks, presets=None, hosts=None):
     if isinstance(step, Loop):
         fields = {'times': step.times, 'hours': step.hours, 'until_time': step.until_time, 'until': rows(step.until)}
         return BlockNode('loop', fields, [node_of(s, tasks, presets, hosts) for s in step.steps])
+    if step.steps:
+        return BlockNode('if', {'when': rows(step.when), 'then': RUN}, [node_of(s, tasks, presets, hosts) for s in step.steps])
     return BlockNode('if', {'when': rows(step.when), 'then': step.then})
 
 
 def to_steps(nodes):
-    return [n.step(to_steps(n.children)) if n.kind == 'loop' else n.step() for n in nodes]
+    steps = []
+    for n in nodes:
+        if n.kind == 'if' and n.children and not n.holds_steps():
+            raise StepError(f'「如果」里还有步骤；要跑它们就选「{RUN}」，不然先把它们移出来')
+        steps.append(n.step(to_steps(n.children)) if n.kind in ('loop', 'if') else n.step())
+    return steps
 
 
 class ConditionList(QWidget):
@@ -244,8 +258,8 @@ class BlockForm(QWidget):
             self.conds = self.conditions('任一条件成立时结束（每次循环开始前检查）', f['until'], FACTS)
         else:
             self.conds = self.conditions('任一条件成立时', f['when'], FACTS)
-            self.then = self.combo('就执行', list(ACTIONS), ACTIONS.index(f['then']),
-                                   lambda i: self.set('then', ACTIONS[i]))
+            self.then = self.combo('就执行', list(THEN), THEN.index(f['then']),
+                                   lambda i: self.set('then', THEN[i]))
         self.layout_.addStretch(1)
 
     def note(self, text):
@@ -341,9 +355,9 @@ class RoutineEditor(MessageBoxBase):
         up.clicked.connect(lambda: self.move(-1))
         down = PushButton(FluentIcon.DOWN, '下移', self)
         down.clicked.connect(lambda: self.move(1))
-        into = PushButton(FluentIcon.RIGHT_ARROW, '移进上面的循环', self)
+        into = PushButton(FluentIcon.RIGHT_ARROW, '移进上面的循环或「如果」', self)
         into.clicked.connect(self.move_in)
-        out = PushButton(FluentIcon.LEFT_ARROW, '移出循环', self)
+        out = PushButton(FluentIcon.LEFT_ARROW, '移出来', self)
         out.clicked.connect(self.move_out)
         remove = PushButton(FluentIcon.REMOVE, '删除', self)
         remove.clicked.connect(self.remove_step)
@@ -360,7 +374,7 @@ class RoutineEditor(MessageBoxBase):
         left = QVBoxLayout()
         left.addWidget(SubtitleLabel('步骤', self))
         left.addWidget(self.list, 1)
-        left.addWidget(BodyLabel('选中循环时添加，加到循环里面；否则加在选中的这一步后面', self))
+        left.addWidget(BodyLabel('选中循环或跑步骤的「如果」时添加，加到它里面；否则加在选中的这一步后面', self))
         left.addLayout(add_row)
         left.addLayout(move_row)
         left.addLayout(nest_row)
@@ -392,7 +406,7 @@ class RoutineEditor(MessageBoxBase):
         for i, node in enumerate(nodes, 1):
             label = f'{prefix}{i}'
             rows.append((node, nodes, owner, depth, label))
-            if node.kind == 'loop':
+            if node.kind in ('loop', 'if'):
                 rows += self.flatten(node.children, f'{label}.', depth + 1, node)
         return rows
 
@@ -472,7 +486,7 @@ class RoutineEditor(MessageBoxBase):
         at = self.selected()
         if at is None:
             self.nodes.append(node)
-        elif at[0].kind == 'loop':
+        elif at[0].kind != 'task' and at[0].holds_steps():
             at[0].children.append(node)
         else:
             siblings = at[1]
@@ -495,7 +509,7 @@ class RoutineEditor(MessageBoxBase):
             return
         node, siblings = at[0], at[1]
         i = siblings.index(node)
-        if i > 0 and siblings[i - 1].kind == 'loop':
+        if i > 0 and siblings[i - 1].kind != 'task' and siblings[i - 1].holds_steps():
             del siblings[i]
             siblings[i - 1].children.append(node)
             self.refresh(node)
@@ -519,6 +533,8 @@ class RoutineEditor(MessageBoxBase):
             node.reset()
         elif node.kind != 'loop':
             node.fields = new_fields(node.kind)
+            if node.children:
+                node.fields['then'] = RUN
         self.refresh(node)
 
     def remove_step(self):

@@ -199,6 +199,46 @@ class TestRoutineEditor(TaskTestCase):
         self.assertEqual(self.saved()[1], {'check': '主菜单红点'})
         self.assertEqual(self.labels(self.editor())[1], '2. 检查主菜单红点')
 
+    def build_if_with_daily(self, editor):
+        editor.list.setCurrentRow(0)
+        self.add(editor, 'check').what.setCurrentText('主菜单红点')
+        when = self.add(editor, 'if')
+        fact, value, _ = when.conds.rows[0]
+        fact.setCurrentText('主菜单有红点')
+        value.setCurrentText('是')
+        when.then.setCurrentText('执行里面的步骤')
+        editor.list.setCurrentRow(2)
+        self.add(editor, 'AutoDailyClaimTask')
+
+    def test_an_if_with_steps_inside(self):
+        editor = self.editor()
+        self.build_if_with_daily(editor)
+        expected = ['1. 日常领奖（领历练、协会、吟游诗集、声名）', '2. 检查主菜单红点', '3. 如果主菜单有红点，则：',
+                    '    3.1. 日常领奖（领历练、协会、吟游诗集、声名）']
+        self.assertEqual(self.labels(editor), expected)
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[2], {'if': [['主菜单有红点', '是']],
+                                           'steps': [{'task': 'AutoDailyClaimTask', 'overrides': {}}]})
+        self.assertEqual(self.labels(self.editor()), expected)
+
+    def test_an_if_that_still_holds_steps_cannot_end_the_routine(self):
+        editor = self.editor()
+        self.build_if_with_daily(editor)
+        editor.list.setCurrentRow(2)
+        editor.form.then.setCurrentText('结束流程')
+        self.assertFalse(editor.validate())
+        self.assertIn('里还有步骤', editor.error.text())
+
+    def test_move_a_step_into_an_if(self):
+        editor = self.editor()
+        self.build_if_with_daily(editor)
+        editor.list.setCurrentRow(0)
+        editor.move(1)
+        editor.move(1)
+        editor.move_in()
+        self.assertEqual(self.labels(editor)[1:], ['2. 如果主菜单有红点，则：', '    2.1. 日常领奖（领历练、协会、吟游诗集、声名）',
+                                                   '    2.2. 日常领奖（领历练、协会、吟游诗集、声名）'])
+
     def test_a_loop_without_a_limit_is_refused(self):
         editor = self.editor()
         editor.list.setCurrentRow(0)

@@ -11,6 +11,7 @@
   {'loop': {'times': 次, 'hours': 小时, 'until_time': 'HH:MM', 'until': 条件}, 'steps': [...]}
                                                 重复里面的步骤，任一个结束条件满足就停
   {'if': 条件, 'then': '结束循环' | '下一轮' | '结束流程'}
+  {'if': 条件, 'steps': [...]}                    条件成立才跑里面的步骤，不成立就跳过
 
 条件是 [[名字, 值], ...]，任一项成立就算成立。名字和值见 src.step.result.FACTS，由步骤跑完时交回的结果写进流程的上下文。
 版本 1 只有 task 一种，照样能读。
@@ -94,7 +95,8 @@ class Loop:
 @dataclass(frozen=True)
 class If:
     when: tuple
-    then: str
+    then: str = ''
+    steps: tuple = ()
 
 
 def dump_steps(steps):
@@ -115,6 +117,8 @@ def _dump(s):
     if isinstance(s, Loop):
         ends = {'times': s.times, 'hours': s.hours, 'until_time': s.until_time, 'until': _dump_cond(s.until)}
         return {'loop': {k: v for k, v in ends.items() if v}, 'steps': [_dump(c) for c in s.steps]}
+    if s.steps or not s.then:
+        return {'if': _dump_cond(s.when), 'steps': [_dump(c) for c in s.steps]}
     return {'if': _dump_cond(s.when), 'then': s.then}
 
 
@@ -136,7 +140,7 @@ def describe(s):
                 f'到 {s.until_time}' if s.until_time else '', _cond_text(s.until)]
         ends = [e for e in ends if e]
         return f'循环（{"，或".join(ends)}）' if ends else '循环（没有结束条件）'
-    return f'如果{_cond_text(s.when)}，则{s.then}'
+    return f'如果{_cond_text(s.when)}，则{s.then or "："}'
 
 
 def _cond_text(cond):
@@ -185,13 +189,25 @@ def _parse_item(label, item, known, depth):
     if 'loop' in item:
         return _parse_loop(label, where, item, known, depth)
     if 'if' in item:
-        then = item.get('then')
-        if then not in ACTIONS:
-            raise StepError(f'{where}：「如果」之后做什么 {then!r} 认不出，只能是{"、".join(ACTIONS)}')
-        if then != END and depth == 0:
-            raise StepError(f'{where}：「{then}」只能放在循环里')
-        return If(_parse_cond(where, item['if']), then)
+        return _parse_if(label, where, item, known, depth)
     raise StepError(f'{where}：认不出这一步；要有 task、preset、check、wait、loop 或 if')
+
+
+def _parse_if(label, where, item, known, depth):
+    when = _parse_cond(where, item['if'])
+    if 'steps' in item:
+        if 'then' in item:
+            raise StepError(f'{where}：「如果」要么跑里面的步骤，要么{"、".join(ACTIONS)}，只能选一个')
+        items = item['steps']
+        if not isinstance(items, list) or not items:
+            raise StepError(f'{where}：「如果」里没有步骤')
+        return If(when, steps=tuple(_parse_list(items, known, f'{label}.', depth)))
+    then = item.get('then')
+    if then not in ACTIONS:
+        raise StepError(f'{where}：「如果」之后做什么 {then!r} 认不出，只能是{"、".join(ACTIONS)}，或者给里面的步骤')
+    if then != END and depth == 0:
+        raise StepError(f'{where}：「{then}」只能放在循环里')
+    return If(when, then)
 
 
 def _parse_step(where, item, known):
@@ -301,7 +317,7 @@ def _parse_cond(where, raw):
 def walk(steps):
     for s in steps:
         yield s
-        if isinstance(s, Loop):
+        if isinstance(s, (Loop, If)):
             yield from walk(s.steps)
 
 
