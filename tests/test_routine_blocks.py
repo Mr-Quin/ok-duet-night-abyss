@@ -342,6 +342,15 @@ class TestGame(unittest.TestCase):
         self.assertEqual(Game(lambda: nav).letters(), {'有无尽委托': '是', '密函还有': '是'})
         self.assertEqual(nav.gone, [CommissionTab(T.TABS[2])])
 
+    def test_moves_the_cursor_away_before_every_trip(self):
+        ready = board(('武器', 0.37, 0.4), ('持有数 3', 0.37, 0.43), ('扼守/无尽', 0.32, 0.72))
+        nav, seen = FakeNav([ready]), []
+        nav.go = lambda target: seen.append(type(target).__name__)
+        game = Game(lambda: nav, clear_cursor=lambda: seen.append('cursor'))
+        game.letters()
+        game.world()
+        self.assertEqual(seen, ['cursor', 'CommissionTab', 'cursor', 'World'])
+
     def test_letters_gives_up_when_the_columns_never_show(self):
         from src.nav import NavError
         nav = FakeNav([board()])
