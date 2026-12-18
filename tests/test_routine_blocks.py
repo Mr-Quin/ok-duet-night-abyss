@@ -83,9 +83,9 @@ class TestParseBlocks(unittest.TestCase):
 
     def test_letter_conditions_need_something_that_reads_letters(self):
         self.check_error(v2({'task': 'AutoDailyClaimTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
-                         '密函还有', '要先看委托密函')
+                         '密函还有', '要先检查委托密函')
         self.check_error(v2({'task': 'AutoNightbookTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
-                         '密函还有', '要先看委托密函')
+                         '密函还有', '要先检查委托密函')
         parse_steps(v2({'task': 'AutoNightbookTask', 'overrides': {'来源': '委托密函'}},
                        {'if': [['密函还有', '否']], 'then': '结束流程'}), SPECS, PRESETS)
         parse_steps(v2({'if': [['上一步结果', '失败']], 'then': '结束流程'}), SPECS)

@@ -174,7 +174,7 @@ class TestRoutineEditor(TaskTestCase):
         wait.mode.setCurrentIndex(1)
         wait.most.setValue(70)
         facts = wait.conds.rows[0][0]
-        self.assertEqual([facts.itemText(i) for i in range(facts.count())], ['有无尽委托', '密函还有'])
+        self.assertEqual([facts.itemText(i) for i in range(facts.count())], ['有无尽委托', '密函还有', '主菜单有红点'])
         when = self.add(editor, 'if')
         when.then.setCurrentText('结束流程')
         fact, value, _ = when.conds.rows[0]
@@ -187,6 +187,17 @@ class TestRoutineEditor(TaskTestCase):
             {'wait': {'until': [['有无尽委托', '是']], 'every': 0, 'most': 70}},
             {'if': [['上一步结果', '跳过']], 'then': '结束流程'},
         ])
+
+    def test_pick_which_check(self):
+        editor = self.editor()
+        editor.list.setCurrentRow(0)
+        form = self.add(editor, 'check')
+        self.assertEqual([form.what.itemText(i) for i in range(form.what.count())], ['委托密函', '主菜单红点'])
+        form.what.setCurrentText('主菜单红点')
+        self.assertEqual(self.labels(editor)[1], '2. 检查主菜单红点')
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[1], {'check': '主菜单红点'})
+        self.assertEqual(self.labels(self.editor())[1], '2. 检查主菜单红点')
 
     def test_a_loop_without_a_limit_is_refused(self):
         editor = self.editor()
