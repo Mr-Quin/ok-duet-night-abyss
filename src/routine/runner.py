@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from src.evidence import checkpoint
 from src.routine.checks import CHECKS, probes_for
-from src.routine.steps import BREAK, END, NEXT_ROUND, Check, If, Loop, PresetStep, Step, Wait
+from src.routine.steps import BREAK, END, NEXT_ROUND, Check, If, Loop, PresetStep, Step, Wait, describe
 from src.step.result import FAILED, RAN, RESULT, SKIPPED, Failed, Result, fact_text
 
 # 委托密函整点轮换，多等一分钟免得赶在换好之前
@@ -102,7 +102,7 @@ class _Run:
             if isinstance(step, (Step, PresetStep)):
                 self.task(step, label)
             elif isinstance(step, Check):
-                self.attempt(label, f'检查{step.what}', lambda: self.check([CHECKS[step.what]]))
+                self.attempt(label, describe(step), lambda: self.check([CHECKS[step.what]], step.args))
             elif isinstance(step, Wait):
                 self.attempt(label, '等待', lambda: self.wait(step, deadline))
             elif isinstance(step, Loop):
@@ -167,10 +167,10 @@ class _Run:
         if not result.ok and not self.keep_going:
             raise StepFailed(self.results)
 
-    def check(self, probes):
+    def check(self, probes, args):
         seen, notes = {}, []
         for probe in probes:
-            got = probe.read(self.game)
+            got = probe.read(self.game, **{k: v for k, v in args.items() if k in probe.params})
             seen.update(got)
             note = '，'.join(fact_text(name, got[name]) for name in probe.facts)
             self.routine.log_info(f'{probe.name}：{note}')
@@ -186,7 +186,7 @@ class _Run:
         end = min(self.clock() + step.most * 60, limit)
         probes = probes_for(name for name, _ in step.until)
         while True:
-            seen = self.check(probes)
+            seen = self.check(probes, step.args)
             if self.met(step.until):
                 return seen
             now = self.clock()

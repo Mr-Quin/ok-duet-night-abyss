@@ -199,6 +199,52 @@ class TestRoutineEditor(TaskTestCase):
         self.assertEqual(self.saved()[1], {'check': '主菜单红点'})
         self.assertEqual(self.labels(self.editor())[1], '2. 检查主菜单红点')
 
+    def test_tell_a_check_which_column_and_mode(self):
+        editor = self.editor()
+        editor.list.setCurrentRow(0)
+        form = self.add(editor, 'check')
+        self.assertEqual([form.args['密函'].itemText(i) for i in range(form.args['密函'].count())],
+                         ['角色', '武器', '魔之楔', '任意'])
+        self.assertEqual(form.args['密函'].currentText(), '任意')
+        form.args['密函委托'].setCurrentText('扼守')
+        self.assertEqual(self.labels(editor)[1], '2. 检查委托密函（密函委托：扼守）')
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[1], {'check': '委托密函', 'with': {'密函委托': '扼守'}})
+        reopened = self.editor()
+        reopened.list.setCurrentRow(1)
+        self.assertEqual(reopened.form.args['密函委托'].currentText(), '扼守')
+        reopened.form.args['密函委托'].setCurrentText('任意')
+        self.assertEqual(self.labels(reopened)[1], '2. 检查委托密函')
+        self.assertTrue(reopened.validate(), reopened.error.text())
+        self.assertEqual(self.saved()[1], {'check': '委托密函'})
+
+    def test_a_check_without_settings_hides_them(self):
+        editor = self.editor()
+        editor.list.setCurrentRow(0)
+        form = self.add(editor, 'check')
+        form.args['密函委托'].setCurrentText('扼守')
+        form.what.setCurrentText('主菜单红点')
+        self.assertTrue(form.args['密函委托'].isHidden())
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[1], {'check': '主菜单红点'})
+
+    def test_a_wait_tells_its_check_which_column(self):
+        editor = self.editor()
+        editor.list.setCurrentRow(0)
+        wait = self.add(editor, 'wait')
+        wait.mode.setCurrentIndex(1)
+        wait.most.setValue(70)
+        wait.args['密函'].setCurrentText('武器')
+        self.assertEqual(self.labels(editor)[1], '2. 等到有无尽委托（密函：武器；每次轮换后检查，最多等 70 分钟）')
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[1], {'wait': {'until': [['有无尽委托', '是']], 'every': 0, 'most': 70,
+                                                     'with': {'密函': '武器'}}})
+        fact, _, _ = wait.conds.rows[0]
+        fact.setCurrentText('主菜单有红点')
+        wait.every.setValue(5)
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved()[1], {'wait': {'until': [['主菜单有红点', '是']], 'every': 5, 'most': 70}})
+
     def build_if_with_daily(self, editor):
         editor.list.setCurrentRow(0)
         self.add(editor, 'check').what.setCurrentText('主菜单红点')
