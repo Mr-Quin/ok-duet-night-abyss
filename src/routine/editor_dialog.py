@@ -107,7 +107,8 @@ class BlockNode:
 
     def args_for(self, probes):
         # 换了检查或条件以后，表单里还留着别的检查的设置，那些不算数
-        return {k: v for k, v in self.fields['args'].items() if OWNER[k] in probes}
+        return {k: v for k, v in self.fields['args'].items()
+                if OWNER[k] in probes and v != OWNER[k].params.params[k].default}
 
     def holds_steps(self):
         return self.kind == 'loop' or self.kind == 'if' and self.fields['then'] == RUN

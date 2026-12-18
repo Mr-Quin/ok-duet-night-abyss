@@ -2,7 +2,6 @@
 
 等委托密函轮换、跳过之后做什么，交给流程：先检查委托密函或等到有无尽委托，再跑这个预设。
 """
-import time
 from dataclasses import dataclass, field
 
 from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered
@@ -42,16 +41,9 @@ class Run:
     loop: object
     claim: object
     checkpoint: object
-    clock: object = time.time
-    sleep: object = time.sleep
     why: str = ''
-    started: float = field(default=None)
     played: list = field(default_factory=list)
     facts: dict = field(default_factory=dict)
-
-    def __post_init__(self):
-        if self.started is None:
-            self.started = self.clock()
 
     def note(self, failed=False):
         runs = [r for loop in self.played for r in getattr(loop, 'runs', ())]
@@ -82,7 +74,7 @@ def start(engine, settings):
     job = job_from(settings)
     engine.log(f"导航到 {describe(job.target)}")
     return Run(job, engine.nav, lambda job, between_runs: engine.loop(job, between_runs, settings), engine.claim,
-               engine.checkpoint, clock=engine.clock, sleep=engine.wait)
+               engine.checkpoint)
 
 
 def facts(settings):

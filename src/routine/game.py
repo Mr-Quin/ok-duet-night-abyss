@@ -18,7 +18,8 @@ def letter_facts(scr, 密函=ANY, 密函委托=ANY):
     """委托密函页上这一栏（「任意」时是所有栏）还有没有密函、还有密函的栏里有没有要找的无尽委托；
     栏位还没画出来时为 None。"""
     heads = letter_heads(scr)
-    if not heads:
+    # 只读到别的栏时，这一栏还没画出来或没认出，不能当作用完了
+    if not heads or 密函 != ANY and 密函 not in heads:
         return None
     if 密函 != ANY:
         heads = {c: h for c, h in heads.items() if c == 密函}

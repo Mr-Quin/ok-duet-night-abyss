@@ -219,17 +219,14 @@ class Nav:
 
 class Book:
     """跑自动夜航手册预设；results 是每次进关卡刷完的结果，None 是正常打完。"""
-    HOUR = 3600
-
     def __init__(self, target, *results, settings=None):
         self.results = list(results)
         self.settings = dict({'打完领奖': True}, **(settings or {}))
-        self.now = self.HOUR * 100 + 600
-        self.loops, self.claims, self.facts, self.sleeps, self.checkpoints = [], 0, {}, [], []
+        self.loops, self.claims, self.facts, self.checkpoints = [], 0, {}, []
         self.tallies = []
         self.nav = Nav()
         self.run = B.Run(B.Job(target), self.nav, self.loop, self.claim,
-                         lambda slug, text: self.checkpoints.append(text), clock=lambda: self.now, sleep=self.sleep)
+                         lambda slug, text: self.checkpoints.append(text))
         self.facts = self.run.facts
 
     def loop(self, job, between_runs):
@@ -238,10 +235,6 @@ class Book:
 
     def claim(self):
         self.claims += 1
-
-    def sleep(self, seconds):
-        self.sleeps.append(seconds)
-        self.now += seconds
 
     def play(self):
         return catalog.presets()['自动夜航手册'].run(self.run, self.settings)
@@ -304,7 +297,6 @@ class TestNightbook(unittest.TestCase):
         book = Book(ENDLESS, not_offered())
         result = book.play()
         self.assertEqual((result.outcome, result.facts), ('跳过', {'有无尽委托': '否', '密函还有': '是'}))
-        self.assertEqual(book.sleeps, [])
         self.assertEqual(book.nav.went, [])
         self.assertEqual(len(book.checkpoints), 1)
         self.assertIn('每小时轮换', book.checkpoints[0])
@@ -345,11 +337,11 @@ class TestStartAndFacts(unittest.TestCase):
     def test_start_builds_the_run_from_the_engine(self):
         calls, said = [], []
         engine = Engine(nav='nav', loop=lambda job, between, settings: calls.append((job, between, settings)),
-                        claim='claim', checkpoint='checkpoint', log=said.append, clock=lambda: 7, wait='wait')
+                        claim='claim', checkpoint='checkpoint', log=said.append)
         settings = {'来源': '夜航手册', '等级': 'Lv.65', '刷几次': 1}
         run = B.start(engine, settings)
-        self.assertEqual((run.job, run.nav, run.claim, run.checkpoint, run.clock(), run.sleep),
-                         (B.job_from(settings), 'nav', 'claim', 'checkpoint', 7, 'wait'))
+        self.assertEqual((run.job, run.nav, run.claim, run.checkpoint),
+                         (B.job_from(settings), 'nav', 'claim', 'checkpoint'))
         run.loop(run.job, 'between')
         self.assertEqual(calls, [(run.job, 'between', settings)])
         self.assertEqual(said, ['导航到 夜航手册 Lv.65 第 1 行'])
