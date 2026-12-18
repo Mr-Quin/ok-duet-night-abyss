@@ -144,7 +144,7 @@ class TestGivenSinks(unittest.TestCase):
                                    task=task, checkpoint=lambda slug, text: sunk.append(slug))
             loop.kit.checkpoint('note', '说明')
         record.assert_not_called()
-        self.assertEqual(sunk, ['run1-start', 'run1-round1', 'run1-done', 'run2-note'])
+        self.assertEqual(sunk, ['run1-start', 'run1-round1', 'run1-leave', 'run1-done', 'run2-note'])
 
     def test_checkpoints_go_to_the_task_without_a_sink(self):
         with mock.patch.object(L, 'checkpoint') as record:

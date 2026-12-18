@@ -106,6 +106,7 @@ class TestRoutineEditor(TaskTestCase):
     def test_build_a_letter_loop_save_and_reopen(self):
         editor = self.editor()
         editor.list.setCurrentRow(0)
+        self.add(editor, 'check')
         loop = self.add(editor, 'loop')
         loop.hours.setValue(10)
         loop.conds.add_row()
@@ -114,11 +115,12 @@ class TestRoutineEditor(TaskTestCase):
         value.setCurrentText('否')
         self.add(editor, 'preset:自动夜航手册')
         self.add(editor, 'wait').minutes.setValue(3)
-        expected = ['1. 日常领奖（领历练、协会、吟游诗集、声名）', '2. 循环（最多 10 小时，或密函用完了）', '    2.1. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，一直打）', '    2.2. 等待 3 分钟']
+        expected = ['1. 日常领奖（领历练、协会、吟游诗集、声名）', '2. 检查委托密函', '3. 循环（最多 10 小时，或密函用完了）', '    3.1. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，一直打）', '    3.2. 等待 3 分钟']
         self.assertEqual(self.labels(editor), expected)
         self.assertTrue(editor.validate(), editor.error.text())
         self.assertEqual(self.saved(), [
             {'task': 'AutoDailyClaimTask', 'overrides': {}},
+            {'check': '委托密函'},
             {'loop': {'hours': 10, 'until': [['密函还有', '否']]},
              'steps': [{'preset': '自动夜航手册', 'overrides': {}}, {'wait': {'minutes': 3}}]},
         ])
@@ -198,6 +200,7 @@ class TestRoutineEditor(TaskTestCase):
     def test_remove_a_condition(self):
         editor = self.editor()
         editor.list.setCurrentRow(0)
+        self.add(editor, 'check')
         loop = self.add(editor, 'loop')
         loop.conds.add_row()
         loop.conds.remove_row(0)
