@@ -9,6 +9,7 @@ from ok.test.TaskTestCase import TaskTestCase
 
 from src.config import config
 from src.nav import NoLetters, NotOffered
+from src.preset import nightbook
 from src.routine.preflight import ANTI_CHEAT, LOGIN_REQUIRED, Blocked
 from src.routine.runner import StepFailed, run_steps
 from src.routine.steps import PresetSpec, PresetStep, Step, parse_steps, spec_of
@@ -409,6 +410,13 @@ class TestRoutineTaskSteps(TaskTestCase):
         for name, preset in presets.items():
             with self.subTest(preset=name):
                 parse_steps({'version': 2, 'steps': [{'preset': name, 'overrides': preset.settings}]}, specs, presets)
+
+    def test_the_nightbook_task_shows_the_parameters_its_preset_declares(self):
+        task = next(t for t in self.task.executor.onetime_tasks if isinstance(t, AutoNightbookTask))
+        sig = nightbook.SIGNATURE
+        self.assertEqual({k: task.default_config[k] for k in sig.params}, sig.defaults())
+        self.assertEqual({k: task.config_description[k] for k in sig.descriptions()}, sig.descriptions())
+        self.assertEqual({k: task.config_type[k] for k in sig.types()}, sig.types())
 
     def test_only_the_routine_can_be_scheduled(self):
         scheduled = [type(t).__name__ for t in self.task.executor.onetime_tasks if t.support_schedule_task]
