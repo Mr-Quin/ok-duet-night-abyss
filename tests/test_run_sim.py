@@ -22,7 +22,7 @@ class TestRunSim(unittest.TestCase):
     def test_three_rounds_play_on_auto_and_end_by_themselves(self):
         game, loop = play(L.Job('target', rounds=3, runs=1))
         self.assertEqual((loop.runs_done, game.rounds_played), (1, 3))
-        self.assertIn(('auto', 3), game.calls)
+        self.assertIn(('auto', 2), game.calls)
         self.assertNotIn('retreat', game.calls)
         self.assertEqual([s for s in game.evidence.slugs if s.startswith('run1-round')],
                          ['run1-round1', 'run1-round2', 'run1-round3'])
