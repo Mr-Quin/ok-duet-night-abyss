@@ -430,7 +430,7 @@ class TestRoutineTaskSteps(TaskTestCase):
         book.config = dict(saved or {}, 来源='委托密函')
         self.steps_from(text)
         book.config = dict(saved or {}, 来源='夜航手册')
-        with self.assertRaisesRegex(Exception, '要先看委托密函'):
+        with self.assertRaisesRegex(Exception, '要先检查委托密函'):
             self.steps_from(text)
 
     def test_default_steps_parse_against_registered_tasks(self):

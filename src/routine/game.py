@@ -1,10 +1,11 @@
-"""流程里不属于任何任务的游戏操作：回大世界、看一眼委托密函。"""
-from src.nav import CommissionTab, NavError, World
+"""流程里不属于任何任务的游戏操作：回大世界、看一眼委托密函或主菜单。"""
+from src.nav import CommissionTab, MainMenu, NavError, World
 from src.nav import text_zh as T
 from src.nav.edges import letter_entries, letter_heads, letters_left
-from src.step.result import ENDLESS, LETTERS_LEFT
+from src.run.claims import MENU_TILES, PAGES, tile_has_dot
+from src.step.result import ENDLESS, LETTERS_LEFT, MENU_DOTS
 
-# 切到委托密函页签后，栏位要过一两秒才画出来
+# 切到委托密函页签或主菜单后，要过一两秒才画出来
 READ_TRIES = 6
 
 
@@ -49,3 +50,14 @@ class Game:
                 return facts
             self.nav.b.sleep(1)
         raise NavError('委托密函页签上读不出栏位')
+
+    def menu_dots(self):
+        """到主菜单看领奖的几个图标上有没有红点，不点进去。"""
+        self.clear_cursor()
+        self.nav.go(MainMenu())
+        for _ in range(READ_TRIES):
+            scr = self.nav.b.read()
+            if any(scr.first(name, MENU_TILES, exact=True) for name in PAGES):
+                return {MENU_DOTS: yes(any(tile_has_dot(scr, name) for name in PAGES))}
+            self.nav.b.sleep(1)
+        raise NavError('主菜单上找不到领奖的图标')

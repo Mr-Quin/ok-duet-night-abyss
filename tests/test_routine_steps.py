@@ -145,12 +145,12 @@ class TestPresetSteps(unittest.TestCase):
         self.assertEqual(len(parsed[0].steps), 2)
 
     def test_a_preset_that_does_not_read_letters_does_not(self):
-        with self.assertRaisesRegex(StepError, '要先看委托密函'):
+        with self.assertRaisesRegex(StepError, '要先检查委托密函'):
             self.parse({'loop': {'times': 3}, 'steps': [
                 {'preset': '刷魔之楔'}, {'if': [['密函还有', '否']], 'then': '结束循环'}]})
 
     def test_a_nightbook_task_step_on_the_book_source_does_not_either(self):
-        with self.assertRaisesRegex(StepError, '要先看委托密函'):
+        with self.assertRaisesRegex(StepError, '要先检查委托密函'):
             parse_steps(steps({'task': 'AutoNightbookTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
                         SPECS, PRESETS)
 
