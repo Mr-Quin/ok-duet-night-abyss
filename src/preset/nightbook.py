@@ -5,13 +5,11 @@ from dataclasses import dataclass, field
 from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered, World
 from src.nav import screens as S
 from src.nav import text_zh as T
-from src.preset.graph import load
 from src.routine.steps import ENDLESS, LETTERS_LEFT, RESULT
 from src.run.loop import Job, JobStopped, UnsupportedMission, outcome_text
 
 SOURCES = ["夜航手册", "委托 扼守", "委托密函"]
 BOOK_LEVELS = S.LEVELS
-COMMISSION_LEVELS = [40, 50, 60, 70, 80]
 MODE = '扼守/无尽'
 ANY_COLUMN = '任意'
 LETTER_MODES = {'任意': T.ENDLESS, '扼守': MODE, '探险': '探险/无尽'}
@@ -29,7 +27,6 @@ class Run:
     claim: object
     report: object
     checkpoint: object
-    log: object = print
     clock: object = time.time
     sleep: object = time.sleep
     why: str = ''
@@ -153,7 +150,3 @@ def claim(run, 领=True):
 
 
 KINDS = {'跑局': play, '等轮换': wait_for_rotation, '没有密函': no_letters, '领奖': claim}
-
-
-def preset():
-    return load('nightbook.json', KINDS)
