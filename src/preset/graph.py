@@ -83,7 +83,3 @@ def read(file, opener=_open):
         return raw
     under = read(base, opener)
     return {**under, **raw, 'settings': {**under.get('settings', {}), **raw.get('settings', {})}}
-
-
-def load(file, kinds):
-    return Preset(read(file), kinds)
