@@ -23,10 +23,9 @@ from src.step.params import ParamError, Signature
 from src.step.result import FACTS, LETTER_FACTS, fact_text
 
 VERSION = 2
-ALLOWED = ('AutoDailyClaimTask', 'AutoNightbookTask')
-
-# 会去看委托密函的任务
-LETTER_READERS = ('AutoNightbookTask',)
+ALLOWED = ('AutoDailyClaimTask',)
+# 存下来的这些 task 步骤读出来就是对应的预设
+MIGRATED = {'AutoNightbookTask': '自动夜航手册'}
 CHECKS = ('委托密函',)
 BREAK, NEXT_ROUND, END = '结束循环', '下一轮', '结束流程'
 ACTIONS = (BREAK, NEXT_ROUND, END)
@@ -60,6 +59,8 @@ class PresetSpec:
     name: str
     host: str
     settings: dict = field(default_factory=dict)
+    # settings -> 这些设置跑完会写的事实名
+    facts: object = None
 
 
 @dataclass(frozen=True)
@@ -172,7 +173,7 @@ def _parse_item(label, item, known, depth):
     if not isinstance(item, dict):
         raise StepError(f'{where}格式不对：应为字典，且要有 task、preset、check、wait、loop 或 if')
     if 'task' in item:
-        return _parse_step(where, item, known.specs)
+        return _parse_step(where, item, known)
     if 'preset' in item:
         return _parse_preset(where, item, known)
     if 'check' in item:
@@ -193,13 +194,18 @@ def _parse_item(label, item, known, depth):
     raise StepError(f'{where}：认不出这一步；要有 task、preset、check、wait、loop 或 if')
 
 
-def _parse_step(where, item, specs):
+def _parse_step(where, item, known):
+    specs = known.specs
     name = item['task']
     if not isinstance(name, str):
         raise StepError(f'{where}格式不对：要有 task')
     spec = specs.get(name)
     if spec is None:
         raise StepError(f'{where}：找不到任务 {name}')
+    if name in MIGRATED:
+        if MIGRATED[name] not in known.presets:
+            raise StepError(f'{where}：{spec.title} 现在是预设 {MIGRATED[name]}，但找不到这个预设')
+        return PresetStep(MIGRATED[name], _overrides(where, item, spec))
     if name not in ALLOWED:
         raise StepError(f'{where}：{spec.title} 还不支持放进流程')
     return Step(name, _overrides(where, item, spec))
@@ -295,17 +301,22 @@ def walk(steps):
             yield from walk(s.steps)
 
 
+def writes_letter_facts(preset, overrides):
+    if preset.facts is None:
+        return False
+    return any(name in LETTER_FACTS for name in preset.facts({**preset.settings, **overrides}))
+
+
 def _check_letter_facts(steps, presets):
     reads = any(isinstance(s, (Check, Wait)) and (isinstance(s, Check) or s.until) or
-                isinstance(s, Step) and s.task in LETTER_READERS or
-                isinstance(s, PresetStep) and presets[s.preset].host in LETTER_READERS for s in walk(steps))
+                isinstance(s, PresetStep) and writes_letter_facts(presets[s.preset], s.overrides) for s in walk(steps))
     if reads:
         return
     for s in walk(steps):
         cond = s.when if isinstance(s, If) else s.until if isinstance(s, Loop) else ()
         for name, _ in cond:
             if name in LETTER_FACTS:
-                raise StepError(f'条件「{name}」要先看委托密函才知道；流程里需要先加「检查委托密函」或「自动夜航手册」')
+                raise StepError(f'条件「{name}」要先看委托密函才知道；流程里需要先加「检查委托密函」或来源是委托密函的预设')
 
 
 def _check_value(where, spec, key, value):

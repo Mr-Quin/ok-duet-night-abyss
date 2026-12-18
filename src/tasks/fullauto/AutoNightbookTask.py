@@ -11,11 +11,12 @@ from ok import TaskDisabledException
 from qfluentwidgets import FluentIcon
 
 from src.device.okscript import OkScriptDevice
-from src.evidence import checkpoint
+from src.evidence import checkpoint as record
 from src.nav import CACHE_PATH, Nav, NavError
 from src.preset.catalog import presets
 from src.preset import nightbook
-from src.preset.nightbook import Run, describe, job_from, summarize
+from src.preset.engine import Engine
+from src.preset.nightbook import summarize
 from src.run.claims import Claimer
 from src.run.loop import RunLoop
 from src.run.observe import Observer
@@ -60,15 +61,12 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
         return self._nav
 
     def run(self):
-        return self.run_preset('自动夜航手册')
+        return self.call_preset('自动夜航手册', {})
 
-    def run_preset(self, name):
-        DNAOneTimeTask.run(self)
-        self.move_mouse_to_safe_position(save_current_pos=False)
-        self.set_check_monthly_card()
-        self.load_char()
-        job = job_from(self.config)
-        self.log_info(f"导航到 {describe(job.target)}")
+    def call_preset(self, name, args, checkpoint=None, info=None):
+        return presets()[name].call(args, self.engine(checkpoint, info), base=self.config)
+
+    def engine(self, checkpoint=None, info=None):
         observer = Observer(OkScriptDevice(self))
         recorder = None
         if os.environ.get('DNA_DATASET') or os.environ.get('DNA_SHADOW'):
@@ -77,15 +75,20 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             recorder = dataset.install(observer)
             shadow.install(observer)
 
-        def loop(job, between_runs):
+        def prepare():
+            DNAOneTimeTask.run(self)
+            self.move_mouse_to_safe_position(save_current_pos=False)
+            self.set_check_monthly_card()
+            self.load_char()
+
+        def loop(job, between_runs, settings):
             made = RunLoop(self, self.nav, job, observer=observer, between_runs=between_runs,
-                           stops=(TaskDisabledException,))
+                           stops=(TaskDisabledException,), settings=settings, checkpoint=checkpoint, info=info)
             if recorder:
                 recorder.loop = made
             return made
-
-        run = Run(job, self.nav, loop, self.claim, lambda slug, text: checkpoint(self, slug, text), sleep=self.sleep)
-        return presets()[name].run(run, self.config)
+        return Engine(self.nav, loop, self.claim, checkpoint or (lambda slug, text: record(self, slug, text)),
+                      log=self.log_info, wait=self.sleep, prepare=prepare)
 
     def summary(self, settings):
         return summarize(settings)

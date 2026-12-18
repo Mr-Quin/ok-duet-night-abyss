@@ -3,18 +3,24 @@ import unittest
 
 from src.routine.steps import (PresetSpec, PresetStep, Step, StepError, TaskSpec, dump_steps, parse_steps,
                                spec_of)
+from src.step.result import ENDLESS, LETTERS_LEFT
 
 SPECS = {
     'AutoDailyClaimTask': TaskSpec('AutoDailyClaimTask', '日常领奖', {'历练': True, '声名': True}),
     'AutoNightbookTask': TaskSpec(
         'AutoNightbookTask', '自动夜航手册',
         {'刷几次': 0, '每局轮次': 3, '超时时间': 90.0, '来源': '夜航手册'},
-        {'来源': {'type': 'drop_down', 'options': ['夜航手册', '委托']}, '每局轮次': {'min': 1, 'max': 10}}),
+        {'来源': {'type': 'drop_down', 'options': ['夜航手册', '委托', '委托密函']}, '每局轮次': {'min': 1, 'max': 10}}),
     'AutoFishTask': TaskSpec('AutoFishTask', '自动钓鱼', {}),
     'RoutineTask': TaskSpec('RoutineTask', '流程', {}),
 }
 
-PRESETS = {'刷魔之楔': PresetSpec('刷魔之楔', 'AutoNightbookTask', {'来源': '夜航手册'})}
+def letters_from_the_letter_source(settings):
+    return (ENDLESS, LETTERS_LEFT) if settings.get('来源') == '委托密函' else ()
+
+
+PRESETS = {'刷魔之楔': PresetSpec('刷魔之楔', 'AutoNightbookTask', {'来源': '夜航手册'}, letters_from_the_letter_source),
+           '自动夜航手册': PresetSpec('自动夜航手册', 'AutoNightbookTask', {}, letters_from_the_letter_source)}
 
 
 def steps(*items):
@@ -25,7 +31,7 @@ class TestParseSteps(unittest.TestCase):
 
     def check_error(self, raw, *fragments):
         with self.assertRaises(StepError) as ctx:
-            parse_steps(raw, SPECS)
+            parse_steps(raw, SPECS, PRESETS)
         for fragment in fragments:
             self.assertIn(fragment, str(ctx.exception))
 
@@ -33,8 +39,8 @@ class TestParseSteps(unittest.TestCase):
         parsed = parse_steps(steps(
             {'task': 'AutoNightbookTask', 'overrides': {'刷几次': 1, '来源': '委托'}},
             {'task': 'AutoDailyClaimTask'},
-        ), SPECS)
-        self.assertEqual(parsed, [Step('AutoNightbookTask', {'刷几次': 1, '来源': '委托'}),
+        ), SPECS, PRESETS)
+        self.assertEqual(parsed, [PresetStep('自动夜航手册', {'刷几次': 1, '来源': '委托'}),
                                   Step('AutoDailyClaimTask', {})])
 
     def test_duplicate_steps_are_allowed(self):
@@ -42,11 +48,11 @@ class TestParseSteps(unittest.TestCase):
         self.assertEqual(len(parsed), 2)
 
     def test_round_trips_through_dump(self):
-        parsed = [Step('AutoNightbookTask', {'刷几次': 2}), Step('AutoDailyClaimTask', {})]
-        self.assertEqual(parse_steps(dump_steps(parsed), SPECS), parsed)
+        parsed = [PresetStep('自动夜航手册', {'刷几次': 2}), Step('AutoDailyClaimTask', {})]
+        self.assertEqual(parse_steps(dump_steps(parsed), SPECS, PRESETS), parsed)
 
     def test_int_accepted_for_float_setting(self):
-        parsed = parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': {'超时时间': 120}}), SPECS)
+        parsed = parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': {'超时时间': 120}}), SPECS, PRESETS)
         self.assertEqual(parsed[0].overrides['超时时间'], 120.0)
 
     def test_unknown_task(self):
@@ -82,6 +88,27 @@ class TestParseSteps(unittest.TestCase):
         self.check_error(steps({'task': 'AutoDailyClaimTask', 'overrides': []}), 'overrides')
 
 
+class TestMigratedTask(unittest.TestCase):
+
+    def test_the_nightbook_task_step_reads_as_its_preset(self):
+        parsed = parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': {'超时时间': 120}},
+                                   {'task': 'AutoNightbookTask'}), SPECS, PRESETS)
+        self.assertEqual(parsed, [PresetStep('自动夜航手册', {'超时时间': 120.0}), PresetStep('自动夜航手册', {})])
+
+    def test_it_is_saved_in_the_preset_form(self):
+        parsed = parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': {'刷几次': 1}}), SPECS, PRESETS)
+        self.assertEqual(dump_steps(parsed)['steps'], [{'preset': '自动夜航手册', 'overrides': {'刷几次': 1}}])
+
+    def test_the_overrides_are_still_checked_against_the_task(self):
+        for overrides, text in (({'刷几次': '1'}, 'int'), ({'没有': 1}, '没有设置'), ({'每局轮次': 0}, '超出 1 到 10')):
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(StepError, text):
+                parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': overrides}), SPECS, PRESETS)
+
+    def test_without_the_preset_the_error_names_it(self):
+        with self.assertRaisesRegex(StepError, '自动夜航手册'):
+            parse_steps(steps({'task': 'AutoNightbookTask'}), SPECS, {})
+
+
 class TestPresetSteps(unittest.TestCase):
 
     def parse(self, *items):
@@ -111,10 +138,21 @@ class TestPresetSteps(unittest.TestCase):
             parse_steps(steps({'preset': '钓鱼'}), SPECS, presets)
         self.assertIn('NoSuchTask', str(ctx.exception))
 
-    def test_a_nightbook_preset_reads_letters_for_later_conditions(self):
+    def test_a_preset_that_reads_letters_allows_later_letter_conditions(self):
         parsed = self.parse({'loop': {'times': 3}, 'steps': [
-            {'preset': '刷魔之楔'}, {'if': [['密函还有', '否']], 'then': '结束循环'}]})
+            {'preset': '刷魔之楔', 'overrides': {'来源': '委托密函'}},
+            {'if': [['密函还有', '否']], 'then': '结束循环'}]})
         self.assertEqual(len(parsed[0].steps), 2)
+
+    def test_a_preset_that_does_not_read_letters_does_not(self):
+        with self.assertRaisesRegex(StepError, '要先看委托密函'):
+            self.parse({'loop': {'times': 3}, 'steps': [
+                {'preset': '刷魔之楔'}, {'if': [['密函还有', '否']], 'then': '结束循环'}]})
+
+    def test_a_nightbook_task_step_on_the_book_source_does_not_either(self):
+        with self.assertRaisesRegex(StepError, '要先看委托密函'):
+            parse_steps(steps({'task': 'AutoNightbookTask'}, {'if': [['密函还有', '否']], 'then': '结束流程'}),
+                        SPECS, PRESETS)
 
 
 class TestSpecOf(unittest.TestCase):

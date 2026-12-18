@@ -27,20 +27,22 @@ class PresetError(Exception):
 
 
 class Preset:
-    def __init__(self, raw, kinds, signature=None, kind='', host=''):
-        """kinds：块的种类名 -> 函数 (run, **参数) -> 结果。signature：这一类收的参数，给了就按它检查。"""
+    def __init__(self, raw, kinds, signature=None, kind='', host='', start=None, facts=None):
+        """kinds：块的种类名 -> 函数 (run, **参数) -> 结果。signature：这一类收的参数，给了就按它检查。
+        start(engine, settings) 造这一类的 run；facts(settings) 说这些设置跑完会写哪些事实。"""
         self.name = raw.get('name', '')
         self.kind, self.host = kind, host
         self.signature = signature
         self.settings = dict(raw.get('settings') or {})
-        self.start = raw.get('start')
+        self.first = raw.get('start')
+        self.start, self.facts = start, facts
         self.blocks = raw.get('blocks') or {}
         self.kinds = kinds
         self.check()
 
     def check(self):
-        if self.start not in self.blocks:
-            raise PresetError(f"预设 {self.name} 的开始块 {self.start} 不存在")
+        if self.first not in self.blocks:
+            raise PresetError(f"预设 {self.name} 的开始块 {self.first} 不存在")
         for name, block in self.blocks.items():
             if name in ENDS:
                 raise PresetError(f"预设 {self.name} 的块名不能用 {name}")
@@ -66,13 +68,35 @@ class Preset:
         return {k: settings.get(v[1:]) if isinstance(v, str) and v.startswith('$') else v
                 for k, v in (block.get('with') or {}).items()}
 
+    def call(self, args, engine, base=None):
+        """像调函数一样跑：设置是 base 叠上预设定死的，再叠上 args。返回这一步的结果，失败抛 Failed。"""
+        base = base or {}
+        checked = {}
+        for key, value in args.items():
+            if self.signature is not None and key in self.signature:
+                try:
+                    checked[key] = self.signature.check_value(key, value)
+                except ParamError as e:
+                    raise PresetError(f"预设 {self.name} 的参数「{key}」：{e}")
+            elif key in base:
+                checked[key] = value
+            else:
+                raise PresetError(f"预设 {self.name} 没有参数「{key}」")
+        settings = {**base, **self.settings, **checked}
+        engine.prepare()
+        return self.run(self.start(engine, settings), settings)
+
+    def facts_for(self, overrides, base=None):
+        """这个预设套上 overrides 跑完会写哪些事实；base 和 call 的一样，是跑它的任务存下的设置。"""
+        return tuple(self.facts({**(base or {}), **self.settings, **overrides})) if self.facts else ()
+
     def run(self, run, settings):
         """从开始块一直跑到 完成 或 跳过，交回这一步的结果；到了 失败 就抛 Failed。"""
         end = self._walk(run, settings)
         return Result(SKIPPED if end == SKIPPED else RAN, dict(run.facts), run.note())
 
     def _walk(self, run, settings):
-        name = self.start
+        name = self.first
         for _ in range(MAX_STEPS):
             block = self.blocks[name]
             outcome = self.kinds[block['do']](run, **self.args(block, settings))

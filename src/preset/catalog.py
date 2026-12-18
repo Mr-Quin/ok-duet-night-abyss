@@ -18,5 +18,5 @@ def presets():
         if kind not in KINDS:
             raise PresetError(f"预设 {file} 的种类 {kind} 不认识，只有{'、'.join(KINDS)}")
         module = KINDS[kind]
-        found[raw['name']] = Preset(raw, module.KINDS, module.SIGNATURE, kind, HOSTS[kind])
+        found[raw['name']] = Preset(raw, module.KINDS, module.SIGNATURE, kind, HOSTS[kind], module.start, module.facts)
     return found
