@@ -12,31 +12,18 @@
                                                 重复里面的步骤，任一个结束条件满足就停
   {'if': 条件, 'then': '结束循环' | '下一轮' | '结束流程'}
 
-条件是 [[名字, 值], ...]，任一项成立就算成立。名字和值见 FACTS，由步骤跑完时写进流程的上下文。
+条件是 [[名字, 值], ...]，任一项成立就算成立。名字和值见 src.step.result.FACTS，由步骤跑完时交回的结果写进流程的上下文。
 版本 1 只有 task 一种，照样能读。
 任务按类名认，不按序号认：onetime_tasks 的顺序一变，序号就指到别的任务上了。
 """
 import re
 from dataclasses import dataclass, field
 
+from src.step.result import FACTS, LETTER_FACTS, fact_text
+
 VERSION = 2
 ALLOWED = ('AutoDailyClaimTask', 'AutoNightbookTask')
 
-RESULT = '上一步结果'
-ENDLESS = '有无尽委托'
-LETTERS_LEFT = '密函还有'
-FACTS = {
-    RESULT: ('跑了', '跳过', '失败'),
-    ENDLESS: ('是', '否'),
-    LETTERS_LEFT: ('是', '否'),
-}
-FACT_TEXT = {
-    (RESULT, '跑了'): '上一步跑完了', (RESULT, '跳过'): '上一步跳过了', (RESULT, '失败'): '上一步失败了',
-    (ENDLESS, '是'): '有无尽委托', (ENDLESS, '否'): '没有无尽委托',
-    (LETTERS_LEFT, '是'): '还有密函', (LETTERS_LEFT, '否'): '密函用完了',
-}
-# 这几项要看了委托密函才知道
-LETTER_FACTS = (ENDLESS, LETTERS_LEFT)
 # 会去看委托密函的任务
 LETTER_READERS = ('AutoNightbookTask',)
 CHECKS = ('委托密函',)
@@ -148,10 +135,6 @@ def describe(s):
         ends = [e for e in ends if e]
         return f'循环（{"，或".join(ends)}）' if ends else '循环（没有结束条件）'
     return f'如果{_cond_text(s.when)}，则{s.then}'
-
-
-def fact_text(name, value):
-    return FACT_TEXT.get((name, value), f'{name}={value}')
 
 
 def _cond_text(cond):

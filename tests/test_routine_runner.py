@@ -12,6 +12,7 @@ from src.nav import NoLetters, NotOffered
 from src.routine.preflight import ANTI_CHEAT, LOGIN_REQUIRED, Blocked
 from src.routine.runner import StepFailed, run_steps
 from src.routine.steps import PresetSpec, PresetStep, Step, parse_steps, spec_of
+from src.step.result import Failed, Result
 from src.tasks.fullauto import RoutineTask as R
 from src.tasks.fullauto.AutoDailyClaimTask import AutoDailyClaimTask
 from src.tasks.fullauto.AutoNightbookTask import AutoNightbookTask
@@ -47,12 +48,12 @@ class FakeChild:
     def run(self):
         self.seen.append((dict(self.config), self.info))
         if self.action:
-            self.action()
+            return self.action()
 
     def run_preset(self, name):
         self.seen.append((name, dict(self.config)))
         if self.action:
-            self.action()
+            return self.action()
 
 
 def boom():
@@ -65,19 +66,14 @@ class TestRunSteps(unittest.TestCase):
         self.routine = FakeRoutine()
 
     def test_a_result_says_what_the_task_reported(self):
-        book = FakeChild('自动夜航手册')
-        book.action = lambda: setattr(book, 'routine_note', '打完 1 局（48 轮）')
+        book = FakeChild('自动夜航手册', lambda: Result(note='打完 1 局（48 轮）'))
         results = run_steps(self.routine, [Step('Book')], {'Book': book})
         self.assertEqual(results[0].line(), '第 1 步 自动夜航手册：打完 1 局（48 轮）')
-        self.assertIsNone(book.routine_note)
 
     def test_a_failed_result_keeps_what_happened_before_the_failure(self):
-        book = FakeChild('自动夜航手册')
-
         def lose():
-            book.routine_note = '1 局失败（打完 48 轮）'
-            boom()
-        book.action = lose
+            raise Failed('没找到关卡', note='1 局失败（打完 48 轮）')
+        book = FakeChild('自动夜航手册', lose)
         with self.assertRaises(StepFailed) as ctx:
             run_steps(self.routine, [Step('Book')], {'Book': book})
         self.assertEqual(ctx.exception.results[0].line(), '第 1 步 自动夜航手册失败：没找到关卡；1 局失败（打完 48 轮）')
@@ -224,16 +220,14 @@ class TestRoutineTaskRun(unittest.TestCase):
         self.assertEqual(self.evidence.slugs, ['ready', 'step1-start', 'step1-done', 'end'])
 
     def test_the_end_says_what_each_step_did(self):
-        book, daily = FakeChild('自动夜航手册'), FakeChild('日常领奖')
-        book.action = lambda: setattr(book, 'routine_note', '打完 1 局（50 轮）')
-        daily.action = lambda: setattr(daily, 'routine_note', '领了协会、声名')
+        book = FakeChild('自动夜航手册', lambda: Result(note='打完 1 局（50 轮）'))
+        daily = FakeChild('日常领奖', lambda: Result(note='领了协会、声名'))
         self.run_routine(FakeRoutineTask([Step('Book'), Step('Daily')], {'Book': book, 'Daily': daily}))
         self.assertEqual(self.evidence.texts[-1], '流程完成，共 2 步：第 1 步 自动夜航手册：打完 1 局（50 轮）；'
                                                   '第 2 步 日常领奖：领了协会、声名')
 
     def test_an_unfinished_routine_also_lists_the_steps_that_did_run(self):
-        daily = FakeChild('日常领奖')
-        daily.action = lambda: setattr(daily, 'routine_note', '领了协会')
+        daily = FakeChild('日常领奖', lambda: Result(note='领了协会'))
         with self.assertRaises(Exception):
             self.run_routine(FakeRoutineTask([Step('Daily'), Step('Book')],
                                              {'Daily': daily, 'Book': FakeChild('自动夜航手册', boom)}))
@@ -317,42 +311,48 @@ class TestStoppingAStep(unittest.TestCase):
 
 class TestNoLetters(unittest.TestCase):
 
-    def run_book(self, config, error, facts=None):
-        task = mock.MagicMock(config=dict({'来源': '委托密函', '密函': '任意'}, **config), evidence=None,
-                              routine_facts=facts)
+    def run_book(self, config, error):
+        self.task = mock.MagicMock(config=dict({'来源': '委托密函', '密函': '任意'}, **config), evidence=None)
         module = sys.modules[AutoNightbookTask.__module__]
         with mock.patch.object(module, 'RunLoop') as loop, mock.patch.object(module.DNAOneTimeTask, 'run'):
             loop.return_value.run.side_effect = error
-            AutoNightbookTask.run_preset(task, '自动夜航手册')
-        return task
+            return AutoNightbookTask.run_preset(self.task, '自动夜航手册')
 
     def test_no_letters_fails_the_step(self):
         with self.assertRaisesRegex(Exception, '密函用完了'):
             self.run_book({}, NoLetters('角色'))
 
     def test_no_letters_skips_the_step_when_asked(self):
-        task = self.run_book({'没有密函就跳过': True}, NoLetters('角色'))
-        self.assertIn('跳过', task.log_info.call_args[0][0])
+        self.assertEqual(self.run_book({'没有密函就跳过': True}, NoLetters('角色')).outcome, '跳过')
 
     def test_nothing_offered_skips_the_step_when_asked(self):
-        task = self.run_book({'没有密函就跳过': True}, NotOffered(None, '/无尽', {}))
-        self.assertIn('跳过', task.log_info.call_args[0][0])
+        self.assertEqual(self.run_book({'没有密函就跳过': True}, NotOffered(None, '/无尽', {})).outcome, '跳过')
 
     def test_a_skip_tells_the_routine_what_it_saw(self):
-        facts = {}
-        self.run_book({'没有密函就跳过': True}, NotOffered(None, '/无尽', {'武器': ['驱离']}), facts)
-        self.assertEqual(facts, {'上一步结果': '跳过', '有无尽委托': '否', '密函还有': '是'})
-        facts = {}
-        self.run_book({'没有密函就跳过': True}, NotOffered(None, '/无尽', {}), facts)
-        self.assertEqual(facts, {'上一步结果': '跳过', '有无尽委托': '否', '密函还有': '否'})
-        facts = {}
-        self.run_book({'没有密函就跳过': True}, NoLetters('角色'), facts)
-        self.assertEqual(facts, {'上一步结果': '跳过', '密函还有': '否'})
+        skip = {'没有密函就跳过': True}
+        self.assertEqual(self.run_book(skip, NotOffered(None, '/无尽', {'武器': ['驱离']})).facts,
+                         {'有无尽委托': '否', '密函还有': '是'})
+        self.assertEqual(self.run_book(skip, NotOffered(None, '/无尽', {})).facts, {'有无尽委托': '否', '密函还有': '否'})
+        self.assertEqual(self.run_book(skip, NoLetters('角色')).facts, {'密函还有': '否'})
 
     def test_a_letter_run_tells_the_routine_letters_were_there(self):
-        facts = {}
-        self.run_book({}, None, facts)
-        self.assertEqual(facts, {'有无尽委托': '是', '密函还有': '是'})
+        result = self.run_book({}, None)
+        self.assertEqual((result.outcome, result.facts), ('跑了', {'有无尽委托': '是', '密函还有': '是'}))
+
+    def test_a_failure_still_tells_the_routine_what_it_saw(self):
+        with self.assertRaises(Failed) as raised:
+            self.run_book({}, NotOffered(None, '/无尽', {}))
+        self.assertEqual(raised.exception.facts, {'有无尽委托': '否', '密函还有': '否'})
+
+
+class TestDailyClaimResult(unittest.TestCase):
+
+    def test_the_daily_claims_say_what_they_claimed(self):
+        task = mock.MagicMock(config={})
+        module = sys.modules[AutoDailyClaimTask.__module__]
+        with mock.patch.object(module, 'Claimer') as claimer, mock.patch.object(module, 'checkpoint'):
+            claimer.return_value.run.return_value = ['协会', '声名']
+            self.assertEqual(AutoDailyClaimTask.run(task), Result(note='领了协会、声名'))
 
 
 class TestRoutineTaskSteps(TaskTestCase):

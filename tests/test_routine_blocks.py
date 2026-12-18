@@ -7,6 +7,7 @@ from src.device import Screen
 from src.routine.game import Game, letter_facts
 from src.routine.runner import StepFailed, run_steps
 from src.routine.steps import (Check, If, Loop, Step, StepError, TaskSpec, Wait, dump_steps, parse_steps)
+from src.step.result import SKIPPED, Failed, Result
 
 SPECS = {
     'AutoDailyClaimTask': TaskSpec('AutoDailyClaimTask', '日常领奖', {'历练': True}),
@@ -129,7 +130,7 @@ class FakeChild:
         action = self.runs[self.count] if self.count < len(self.runs) else None
         self.count += 1
         if action:
-            action(self)
+            return action(self)
 
 
 class FakeGame:
@@ -147,13 +148,13 @@ class FakeGame:
 
 
 def skipped_no_letters(child):
-    child.routine_facts.update({'上一步结果': '跳过', '密函还有': '否', '有无尽委托': '否'})
+    return Result(SKIPPED, {'密函还有': '否', '有无尽委托': '否'})
 
 
 def ran(minutes, clock):
     def run(child):
         clock.now += minutes * 60
-        child.routine_facts.update({'密函还有': '是', '有无尽委托': '是'})
+        return Result(facts={'密函还有': '是', '有无尽委托': '是'})
     return run
 
 
@@ -285,10 +286,15 @@ class TestRunBlocks(unittest.TestCase):
                             {'Daily': daily}, keep_going=True)
         self.assertEqual(daily.count, 1)
 
-    def test_facts_are_only_handed_to_a_step_while_it_runs(self):
+    def test_what_a_failed_step_saw_still_counts(self):
+        def out_of_letters(child):
+            raise Failed('委托密函用完了', {'密函还有': '否'})
+        book = FakeChild('自动夜航手册', [out_of_letters])
         daily = FakeChild('日常领奖')
-        self.run_blocks([Step('Daily')], {'Daily': daily})
-        self.assertIsNone(daily.routine_facts)
+        with self.assertRaises(StepFailed):
+            self.run_blocks([Loop((Step('Book'), If(NO_LETTERS, '结束循环'), Step('Daily')), times=3)],
+                            {'Book': book, 'Daily': daily}, keep_going=True)
+        self.assertEqual((book.count, daily.count), (1, 0))
 
 
 def board(*texts):

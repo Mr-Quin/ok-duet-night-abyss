@@ -4,7 +4,7 @@ import os
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OURS = ('src/device', 'src/nav', 'src/preset', 'src/routine', 'src/run', 'src/walk')
+OURS = ('src/device', 'src/nav', 'src/preset', 'src/routine', 'src/run', 'src/step', 'src/walk')
 FORBIDDEN = ('ok', 'src.tasks')
 ADAPTERS = {'src/device/okscript.py'}
 
@@ -22,6 +22,15 @@ def imported_modules(path):
             yield from (a.name for a in node.names)
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             yield node.module
+
+
+def imports_under(layer):
+    for dirpath, _, files in os.walk(os.path.join(ROOT, layer)):
+        for name in files:
+            if name.endswith('.py'):
+                path = os.path.join(dirpath, name)
+                rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+                yield from ((rel, mod) for mod in imported_modules(path))
 
 
 def violations():
@@ -47,6 +56,11 @@ class LayerTest(unittest.TestCase):
 
     def test_no_new_framework_dependencies(self):
         self.assertEqual(set(), violations() - DEBT)
+
+    def test_presets_do_not_reach_up_into_the_routine(self):
+        found = {(rel, mod) for rel, mod in imports_under('src/preset')
+                 if mod == 'src.routine' or mod.startswith('src.routine.')}
+        self.assertEqual(set(), found)
 
     def test_debt_list_is_current(self):
         self.assertEqual(set(), DEBT - violations(), "这些依赖已经搬走了，从 DEBT 里删掉")
