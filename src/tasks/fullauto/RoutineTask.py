@@ -13,6 +13,7 @@ from src.routine.game import Game
 from src.routine.preflight import ANTI_CHEAT, Blocked, wait_for_game
 from src.routine.runner import StepFailed, run_steps, summary
 from src.preset.catalog import presets
+from src.run import bindings
 from src.routine.steps import PresetSpec, Step, StepError, dump_steps, parse_steps, spec_of
 from src.tasks.BaseDNATask import BaseDNATask
 
@@ -78,6 +79,12 @@ class RoutineTask(BaseDNATask):
             if e.reason != ANTI_CHEAT:
                 self.close_if_exit()
             raise Exception(f"启动时停止：{e}")
+        exe = getattr(self.executor.device_manager.hwnd_window, 'exe_full_path', None)
+        wrong = bindings.check(self.key_config, exe)
+        if wrong:
+            checkpoint(self, 'keys', f"按键设置和游戏里的不一样，改好再跑：{'；'.join(wrong)}", notify=True)
+            self.close_if_exit()
+            raise Exception(f"按键设置和游戏里的不一样：{'；'.join(wrong)}")
         checkpoint(self, 'ready', "游戏可操作，开始跑流程")
         game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH),
                     clear_cursor=lambda: self.rel_move_if_in_win(0.95, 0.6))
