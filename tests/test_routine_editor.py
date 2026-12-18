@@ -200,7 +200,6 @@ class TestRoutineEditor(TaskTestCase):
     def test_remove_a_condition(self):
         editor = self.editor()
         editor.list.setCurrentRow(0)
-        self.add(editor, 'check')
         loop = self.add(editor, 'loop')
         loop.conds.add_row()
         loop.conds.remove_row(0)
