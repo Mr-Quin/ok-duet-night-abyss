@@ -59,7 +59,12 @@ class RoutineTask(BaseDNATask):
             raise Exception(f"步骤有误：{e}")
 
     def presets(self):
-        return {name: PresetSpec(name, p.host, p.settings) for name, p in presets().items()}
+        hosts = {type(t).__name__: t for t in self.executor.onetime_tasks}
+
+        def facts(preset):
+            host = hosts.get(preset.host)
+            return lambda overrides: preset.facts_for(overrides, getattr(host, 'config', None))
+        return {name: PresetSpec(name, p.host, p.settings, facts(p)) for name, p in presets().items()}
 
     def run(self):
         steps, tasks = self.steps()

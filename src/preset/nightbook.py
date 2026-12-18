@@ -80,6 +80,18 @@ def job_from(settings):
     return Job(target, rounds=rounds, runs=runs)
 
 
+def start(engine, settings):
+    job = job_from(settings)
+    engine.log(f"导航到 {describe(job.target)}")
+    return Run(job, engine.nav, lambda job, between_runs: engine.loop(job, between_runs, settings), engine.claim,
+               engine.checkpoint, clock=engine.clock, sleep=engine.wait)
+
+
+def facts(settings):
+    """只有委托密函会写这两条事实。"""
+    return (ENDLESS, LETTERS_LEFT) if settings.get('来源') == SOURCES[2] else ()
+
+
 def letter_name(mode):
     return "无尽委托" if mode == T.ENDLESS else mode
 

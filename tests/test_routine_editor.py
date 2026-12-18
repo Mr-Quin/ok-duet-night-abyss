@@ -42,26 +42,26 @@ class TestRoutineEditor(TaskTestCase):
     def test_build_two_steps_save_and_reopen(self):
         editor = self.editor()
         self.assertEqual(editor.list.count(), 1)
-        editor.task_box.setCurrentIndex(editor.task_box.findData('AutoNightbookTask'))
+        editor.task_box.setCurrentIndex(editor.task_box.findData('preset:自动夜航手册'))
         editor.add_step()
         editor.move(-1)
         self.control(editor, '刷几次').spin_box.setValue(1)
-        self.assertEqual(editor.list.item(0).text(), '1. 自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，打 1 局）')
+        self.assertEqual(editor.list.item(0).text(), '1. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，打 1 局）')
         self.assertTrue(editor.validate())
 
         saved = json.loads(self.task.config['步骤'])
-        self.assertEqual(saved['steps'], [{'task': 'AutoNightbookTask', 'overrides': {'刷几次': 1}},
+        self.assertEqual(saved['steps'], [{'preset': '自动夜航手册', 'overrides': {'刷几次': 1}},
                                           {'task': 'AutoDailyClaimTask', 'overrides': {}}])
         self.assertEqual(self.book.config['刷几次'], 0)
 
         reopened = self.editor()
         self.assertEqual([reopened.list.item(i).text() for i in range(reopened.list.count())],
-                         ['1. 自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，打 1 局）', '2. 日常领奖（领历练、协会、吟游诗集、声名）'])
+                         ['1. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，打 1 局）', '2. 日常领奖（领历练、协会、吟游诗集、声名）'])
         self.assertEqual(self.control(reopened, '刷几次').spin_box.value(), 1)
 
     def test_touched_value_is_kept_even_when_it_matches_the_task(self):
         editor = self.editor()
-        editor.task_box.setCurrentIndex(editor.task_box.findData('AutoNightbookTask'))
+        editor.task_box.setCurrentIndex(editor.task_box.findData('preset:自动夜航手册'))
         editor.add_step()
         spin = self.control(editor, '刷几次').spin_box
         spin.setValue(2)
@@ -71,11 +71,11 @@ class TestRoutineEditor(TaskTestCase):
 
     def test_reset_clears_the_step_changes(self):
         editor = self.editor()
-        editor.task_box.setCurrentIndex(editor.task_box.findData('AutoNightbookTask'))
+        editor.task_box.setCurrentIndex(editor.task_box.findData('preset:自动夜航手册'))
         editor.add_step()
         self.control(editor, '刷几次').spin_box.setValue(3)
         editor.reset_step()
-        self.assertEqual(editor.list.item(1).text(), '2. 自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，一直打）')
+        self.assertEqual(editor.list.item(1).text(), '2. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，一直打）')
         self.assertEqual(self.control(editor, '刷几次').spin_box.value(), 0)
 
     def test_remove_and_empty_routine_is_refused(self):
@@ -106,23 +106,37 @@ class TestRoutineEditor(TaskTestCase):
     def test_build_a_letter_loop_save_and_reopen(self):
         editor = self.editor()
         editor.list.setCurrentRow(0)
+        self.add(editor, 'check')
         loop = self.add(editor, 'loop')
         loop.hours.setValue(10)
         loop.conds.add_row()
         fact, value, _ = loop.conds.rows[0]
         fact.setCurrentText('密函还有')
         value.setCurrentText('否')
-        self.add(editor, 'AutoNightbookTask')
+        self.add(editor, 'preset:自动夜航手册')
         self.add(editor, 'wait').minutes.setValue(3)
-        expected = ['1. 日常领奖（领历练、协会、吟游诗集、声名）', '2. 循环（最多 10 小时，或密函用完了）', '    2.1. 自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，一直打）', '    2.2. 等待 3 分钟']
+        expected = ['1. 日常领奖（领历练、协会、吟游诗集、声名）', '2. 检查委托密函', '3. 循环（最多 10 小时，或密函用完了）', '    3.1. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，一直打）', '    3.2. 等待 3 分钟']
         self.assertEqual(self.labels(editor), expected)
         self.assertTrue(editor.validate(), editor.error.text())
         self.assertEqual(self.saved(), [
             {'task': 'AutoDailyClaimTask', 'overrides': {}},
+            {'check': '委托密函'},
             {'loop': {'hours': 10, 'until': [['密函还有', '否']]},
-             'steps': [{'task': 'AutoNightbookTask', 'overrides': {}}, {'wait': {'minutes': 3}}]},
+             'steps': [{'preset': '自动夜航手册', 'overrides': {}}, {'wait': {'minutes': 3}}]},
         ])
         self.assertEqual(self.labels(self.editor()), expected)
+
+    def test_the_nightbook_task_is_no_longer_offered_as_a_task(self):
+        editor = self.editor()
+        self.assertEqual(editor.task_box.findData('AutoNightbookTask'), -1)
+
+    def test_a_saved_nightbook_task_step_opens_as_a_preset_and_saves_as_one(self):
+        self.task.config['步骤'] = json.dumps({'version': 1, 'steps': [
+            {'task': 'AutoNightbookTask', 'overrides': {'刷几次': 2}}]})
+        editor = self.editor()
+        self.assertEqual(self.labels(editor), ['1. 预设：自动夜航手册（夜航手册 Lv.30 第 1 行，每局 3 轮，打 2 局）'])
+        self.assertTrue(editor.validate(), editor.error.text())
+        self.assertEqual(self.saved(), [{'preset': '自动夜航手册', 'overrides': {'刷几次': 2}}])
 
     def test_add_a_preset_step_save_and_reopen(self):
         editor = self.editor()
