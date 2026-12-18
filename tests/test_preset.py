@@ -1,4 +1,4 @@
-# 预设：块报出结果，按数据里写的去处走到下一个块；自动夜航手册的进关卡、等轮换、没密函、领奖
+# 预设：块报出结果，按数据里写的去处走到下一个块；自动夜航手册的进关卡、没密函、领奖
 import unittest
 
 from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered
@@ -117,7 +117,10 @@ class TestCatalog(unittest.TestCase):
     def test_the_nightbook_parameters_keep_their_defaults(self):
         self.assertEqual(B.SIGNATURE.defaults(), {
             '来源': '夜航手册', '等级': 'Lv.30', '第几个': 1, '密函': T.LETTER_COLUMNS[0], '密函委托': '任意',
-            '没有密函就跳过': False, '等委托最多几小时': 0, '每局轮次': 3, '刷几次': 0, '打完领奖': True})
+            '每局轮次': 3, '刷几次': 0, '打完领奖': True})
+
+    def test_the_nightbook_preset_only_plays_and_claims(self):
+        self.assertEqual(set(catalog.presets()['自动夜航手册'].blocks), {'跑局', '没有密函', '领奖'})
 
     def test_the_coin_preset_runs_commission_defence_on_the_nightbook_blocks(self):
         found = catalog.presets()
@@ -216,7 +219,7 @@ class Nav:
 
 class Book:
     """跑自动夜航手册预设；results 是每次进关卡刷完的结果，None 是正常打完。"""
-    HOUR = B.LETTER_ROTATION
+    HOUR = 3600
 
     def __init__(self, target, *results, settings=None):
         self.results = list(results)
@@ -253,13 +256,13 @@ def not_offered(offered=None):
 
 class TestNightbook(unittest.TestCase):
 
-    def test_the_outcome_adds_up_the_runs_of_every_entry(self):
-        book = Book(ENDLESS, not_offered(), None, settings={'等委托最多几小时': 2})
-        book.tallies = [[], [('放弃', 0), ('打完', 20)]]
+    def test_the_outcome_adds_up_the_runs(self):
+        book = Book(ENDLESS, None)
+        book.tallies = [[('放弃', 0), ('打完', 20)]]
         self.assertEqual(book.play().note, '打完 1 局（20 轮），放弃 1 局')
 
     def test_the_outcome_of_a_run_that_never_got_in(self):
-        book = Book(ENDLESS, NoLetters(None), settings={'没有密函就跳过': True})
+        book = Book(ENDLESS, NoLetters(None))
         self.assertEqual(book.play().note, '没有开打')
 
     def test_a_failed_outcome_leaves_the_lost_run_to_the_error(self):
@@ -297,43 +300,35 @@ class TestNightbook(unittest.TestCase):
         book.play()
         self.assertEqual(book.facts, {'有无尽委托': '是', '密函还有': '是'})
 
-    def test_does_not_wait_for_a_rotation_by_default(self):
+    def test_no_commission_skips_without_waiting(self):
         book = Book(ENDLESS, not_offered())
-        with self.assertRaisesRegex(Failed, '每小时轮换') as raised:
-            book.play()
+        result = book.play()
+        self.assertEqual((result.outcome, result.facts), ('跳过', {'有无尽委托': '否', '密函还有': '是'}))
         self.assertEqual(book.sleeps, [])
-        self.assertEqual(raised.exception.facts, {'有无尽委托': '否', '密函还有': '是'})
+        self.assertEqual(book.nav.went, [])
+        self.assertEqual(len(book.checkpoints), 1)
+        self.assertIn('每小时轮换', book.checkpoints[0])
+        self.assertEqual(book.claims, 0)
 
-    def test_waits_for_the_next_rotation_and_tries_again(self):
-        book = Book(ENDLESS, not_offered(), None, settings={'等委托最多几小时': 2})
-        self.assertEqual(book.play().outcome, '跑了')
-        self.assertEqual(len(book.loops), 2)
-        self.assertEqual(book.sleeps, [B.LETTER_ROTATION - 600 + B.ROTATION_GRACE])
-        self.assertEqual(book.nav.went, ['World'])
+    def test_no_commission_in_one_column_still_says_none_was_found(self):
+        book = Book(Letter('扼守/无尽', column='武器'), NotOffered('武器', '扼守/无尽', ['驱离']))
+        self.assertEqual(book.play().facts, {'有无尽委托': '否', '密函还有': '是'})
 
-    def test_stops_waiting_at_the_limit(self):
-        book = Book(ENDLESS, not_offered(), not_offered(), None, settings={'等委托最多几小时': 1})
-        with self.assertRaises(Failed):
-            book.play()
-        self.assertEqual(len(book.loops), 2)
+    def test_no_column_with_letters(self):
+        book = Book(ENDLESS, not_offered({}))
+        self.assertEqual(book.play().facts, {'有无尽委托': '否', '密函还有': '否'})
 
-    def test_does_not_wait_when_no_column_has_letters(self):
-        book = Book(ENDLESS, not_offered({}), settings={'等委托最多几小时': 2})
-        with self.assertRaises(Failed):
-            book.play()
-        self.assertEqual(book.sleeps, [])
-        self.assertEqual(book.facts, {'有无尽委托': '否', '密函还有': '否'})
-
-    def test_skips_instead_of_failing_when_asked(self):
-        book = Book(ENDLESS, NoLetters(None), settings={'没有密函就跳过': True})
+    def test_running_out_of_letters_skips(self):
+        book = Book(ENDLESS, NoLetters(None))
         result = book.play()
         self.assertEqual((result.outcome, result.facts), ('跳过', {'密函还有': '否'}))
         self.assertEqual(book.checkpoints, ['委托密函各栏的密函都用完了，已跳过'])
         self.assertEqual(book.claims, 0)
 
-    def test_running_out_of_letters_fails_with_the_reason(self):
-        with self.assertRaisesRegex(Failed, '^委托密函「角色」栏的密函用完了$'):
-            Book(Letter(T.ENDLESS, column='角色'), NoLetters('角色')).play()
+    def test_running_out_in_one_column_names_it(self):
+        book = Book(Letter(T.ENDLESS, column='角色'), NoLetters('角色'))
+        book.play()
+        self.assertEqual(book.checkpoints, ['委托密函「角色」栏的密函用完了，已跳过'])
 
     def test_other_stops_fail_with_a_reason_naming_the_target(self):
         cases = ((NoSuchEntry(60, 4, ['甲', '乙']), Nightbook(60, 4), '夜航手册 Lv.60 现在只有 2 行，没有第 5 行'),
@@ -378,10 +373,9 @@ class TestSummary(unittest.TestCase):
         self.assertEqual(B.summarize({'来源': '夜航手册', '等级': 'Lv.65', '第几个': 1, '每局轮次': 50, '刷几次': 1}),
                          '夜航手册 Lv.65 第 1 行，每局 50 轮，打 1 局')
 
-    def test_a_letter_that_may_be_skipped(self):
-        settings = {'来源': '委托密函', '密函': '任意', '密函委托': '任意', '没有密函就跳过': True,
-                    '每局轮次': 20, '刷几次': 1}
-        self.assertEqual(B.summarize(settings), '委托密函「任意」栏的无尽委托，每局 20 轮，打 1 局，没有就跳过')
+    def test_a_letter(self):
+        settings = {'来源': '委托密函', '密函': '任意', '密函委托': '任意', '每局轮次': 20, '刷几次': 1}
+        self.assertEqual(B.summarize(settings), '委托密函「任意」栏的无尽委托，每局 20 轮，打 1 局')
 
     def test_no_limit_on_runs(self):
         self.assertEqual(B.summarize({'来源': '委托 扼守', '等级': 'Lv.70', '每局轮次': 3, '刷几次': 0}),
