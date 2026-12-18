@@ -86,9 +86,9 @@ class Preset:
         engine.prepare()
         return self.run(self.start(engine, settings), settings)
 
-    def facts_for(self, overrides):
-        """这个预设套上 overrides 跑完会写哪些事实。"""
-        return tuple(self.facts({**self.settings, **overrides})) if self.facts else ()
+    def facts_for(self, overrides, base=None):
+        """这个预设套上 overrides 跑完会写哪些事实；base 和 call 的一样，是跑它的任务存下的设置。"""
+        return tuple(self.facts({**(base or {}), **self.settings, **overrides})) if self.facts else ()
 
     def run(self, run, settings):
         """从开始块一直跑到 完成 或 跳过，交回这一步的结果；到了 失败 就抛 Failed。"""

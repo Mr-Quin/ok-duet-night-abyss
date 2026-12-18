@@ -224,7 +224,7 @@ class RunLoop:
         self.info_set("当前轮次", self.rounds_seen)
         self.behaviour.next_round()
         self.record(f'run{self.runs_done + 1}-round{self.rounds_seen}',
-                   f"第 {self.runs_done + 1} 局第 {self.rounds_seen} 轮已完成")
+                    f"第 {self.runs_done + 1} 局第 {self.rounds_seen} 轮已完成")
 
     def game_goes_on(self, now):
         """开着自动轮次时，轮次之间的画面先留给游戏自己继续，停太久才自己处理。"""
@@ -235,7 +235,7 @@ class RunLoop:
         if not self.due(now) or self.game_goes_on(now):
             return
         self.record(f'run{self.runs_done + 1}-leave',
-                   "轮次弹窗没有自动继续，撤离" if self.hands_off else f"已打完 {self.rounds_seen} 轮，撤离")
+                    "轮次弹窗没有自动继续，撤离" if self.hands_off else f"已打完 {self.rounds_seen} 轮，撤离")
         self.mission.retreat()
         self.left = True
         self.acted(now)
@@ -280,14 +280,14 @@ class RunLoop:
         if self.mission.lost():
             self.runs.append(('失败', self.rounds_seen))
             self.record(f'run{self.runs_done + 1}-lost',
-                       f"第 {self.runs_done + 1} 局失败，已打完 {self.rounds_seen} 轮")
+                        f"第 {self.runs_done + 1} 局失败，已打完 {self.rounds_seen} 轮")
             raise RunLost(f"第 {self.runs_done + 1} 局失败（游戏显示「再接再厉」），已打完 {self.rounds_seen} 轮")
         self.runs.append(('打完', self.rounds_seen))
         self.runs_done += 1
         self.give_ups = 0
         self.give_ups_since_result = 0
         self.record(f'run{self.runs_done}-done',
-                   f"第 {self.runs_done} 局结算，完成 {self.runs_done}/{self.job.runs or '不限'} 次，共打完 {self.rounds_seen} 轮")
+                    f"第 {self.runs_done} 局结算，完成 {self.runs_done}/{self.job.runs or '不限'} 次，共打完 {self.rounds_seen} 轮")
 
     def on_start(self, now):
         # 到了开始界面说明上一局已经结束，结算界面没看到也一样，不然下一局会跳过 begin

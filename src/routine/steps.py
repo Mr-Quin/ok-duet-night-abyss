@@ -24,7 +24,7 @@ from src.step.result import FACTS, LETTER_FACTS, fact_text
 
 VERSION = 2
 ALLOWED = ('AutoDailyClaimTask',)
-# 已经改成预设的任务：存下来的 task 步骤读出来就是这个预设
+# 存下来的这些 task 步骤读出来就是对应的预设
 MIGRATED = {'AutoNightbookTask': '自动夜航手册'}
 CHECKS = ('委托密函',)
 BREAK, NEXT_ROUND, END = '结束循环', '下一轮', '结束流程'
