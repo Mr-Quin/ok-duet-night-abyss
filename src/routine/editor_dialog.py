@@ -7,7 +7,7 @@ from qfluentwidgets import (BodyLabel, ComboBox, FluentIcon, LineEdit, ListWidge
                             SpinBox, SubtitleLabel)
 
 from ok.ui.qt.tasks.ConfigItemFactory import config_widget
-from src.routine.checks import CHECKS, WRITER
+from src.routine.checks import CHECKS, OWNER, WRITER, probes_for
 from src.routine.steps import (ACTIONS, ALLOWED, BREAK, Check, If, Loop, PresetStep, Step, StepError, Wait, describe,
                                dump_steps, parse_steps, spec_of)
 from src.step.result import ENDLESS, FACTS, LETTERS_LEFT
@@ -91,17 +91,23 @@ class BlockNode:
     def step(self, children=()):
         f = self.fields
         if self.kind == 'check':
-            return Check(f['what'])
+            return Check(f['what'], self.args_for([CHECKS[f['what']]]))
         if self.kind == 'wait':
             if f['mode'] == 'minutes':
                 return Wait(minutes=f['minutes'])
-            return Wait(until=cond(f['until']), every=f['every'], most=f['most'])
+            until = cond(f['until'])
+            args = self.args_for(probes_for(name for name, _ in until))
+            return Wait(until=until, every=f['every'], most=f['most'], args=args)
         if self.kind == 'loop':
             return Loop(tuple(children), times=f['times'], hours=f['hours'], until_time=f['until_time'].strip(),
                         until=cond(f['until']))
         if f['then'] == RUN:
             return If(cond(f['when']), steps=tuple(children))
         return If(cond(f['when']), f['then'])
+
+    def args_for(self, probes):
+        # 换了检查或条件以后，表单里还留着别的检查的设置，那些不算数
+        return {k: v for k, v in self.fields['args'].items() if OWNER[k] in probes}
 
     def holds_steps(self):
         return self.kind == 'loop' or self.kind == 'if' and self.fields['then'] == RUN
@@ -113,13 +119,13 @@ def cond(rows):
 
 def new_fields(kind):
     if kind == 'wait':
-        return {'mode': 'minutes', 'minutes': 30, 'until': [[ENDLESS, '是']], 'every': 0, 'most': 60}
+        return {'mode': 'minutes', 'minutes': 30, 'until': [[ENDLESS, '是']], 'every': 0, 'most': 60, 'args': {}}
     if kind == 'loop':
         return {'times': 0, 'hours': 4, 'until_time': '', 'until': []}
     if kind == 'if':
         return {'when': [[LETTERS_LEFT, '否']], 'then': BREAK}
     if kind == 'check':
-        return {'what': next(iter(CHECKS))}
+        return {'what': next(iter(CHECKS)), 'args': {}}
     return {}
 
 
@@ -130,12 +136,12 @@ def node_of(step, tasks, presets=None, hosts=None):
     if isinstance(step, Step):
         return TaskNode(tasks[step.task], StepSettings(tasks[step.task], step.overrides))
     if isinstance(step, Check):
-        return BlockNode('check', {'what': step.what})
+        return BlockNode('check', {'what': step.what, 'args': dict(step.args)})
     rows = lambda c: [[name, value] for name, value in c]
     if isinstance(step, Wait):
         fields = new_fields('wait')
         if step.until:
-            fields.update(mode='until', until=rows(step.until), every=step.every, most=step.most)
+            fields.update(mode='until', until=rows(step.until), every=step.every, most=step.most, args=dict(step.args))
         else:
             fields['minutes'] = step.minutes
         return BlockNode('wait', fields)
@@ -231,13 +237,15 @@ class BlockForm(QWidget):
 
     def __init__(self, node, changed, parent=None):
         super().__init__(parent)
-        self.node, self.changed = node, changed
+        self.node, self.relabel = node, changed
         self.layout_ = QVBoxLayout(self)
+        self.args = {}
         f = node.fields
         if node.kind == 'check':
             names = list(CHECKS)
             self.what = self.combo('看什么', names, names.index(f['what']), self.set_check)
             self.about = self.note(CHECKS[f['what']].about)
+            self.arg_boxes(f['args'])
         elif node.kind == 'wait':
             self.mode = self.combo('怎么等', ['等一段时间', '等到条件满足'], 0 if f['mode'] == 'minutes' else 1,
                                    self.set_mode)
@@ -245,6 +253,7 @@ class BlockForm(QWidget):
             self.conds = self.conditions('等到任一条件成立（每次先去看条件用到的检查）', f['until'], WRITER)
             self.every = self.spin('隔多少分钟检查一次；0 表示等整点轮换后再检查', f, 'every', 0, 24 * 60)
             self.most = self.spin('最多等多少分钟；到点往下走，结果记为「跳过」', f, 'most', 1, 24 * 60)
+            self.arg_boxes(f['args'])
             self.show_mode()
         elif node.kind == 'loop':
             self.note('任一结束条件满足就停；次数、小时数、结束时间至少填一个')
@@ -267,6 +276,36 @@ class BlockForm(QWidget):
         label.setWordWrap(True)
         self.layout_.addWidget(label)
         return label
+
+    def changed(self):
+        self.show_args()
+        self.relabel()
+
+    def arg_boxes(self, args):
+        """每个检查收的设置一个下拉框，只显示这一步会用到的。"""
+        for probe in CHECKS.values():
+            for name, param in probe.params.params.items():
+                options = list(param.options)
+                self.args[name] = self.combo(f'{probe.name}：{param.about}', options,
+                                             options.index(args.get(name, param.default)),
+                                             lambda i, name=name, options=options: self.set_arg(name, options[i]))
+        self.show_args()
+
+    def set_arg(self, name, value):
+        self.node.fields['args'][name] = value
+        self.changed()
+
+    def show_args(self):
+        f = self.node.fields
+        if self.node.kind == 'check':
+            used = [CHECKS[f['what']]]
+        elif self.node.kind == 'wait' and f['mode'] == 'until':
+            used = probes_for(name for name, _ in f['until'])
+        else:
+            used = []
+        for name, box in self.args.items():
+            for w in (box, box.title):
+                w.setVisible(OWNER[name] in used)
 
     def set_check(self, index):
         name = list(CHECKS)[index]
@@ -293,13 +332,14 @@ class BlockForm(QWidget):
         return box
 
     def combo(self, title, items, index, on_change):
-        self.label(title)
+        label = self.label(title)
         box = ComboBox(self)
         box.addItems(items)
         box.setCurrentIndex(index)
         # qfluentwidgets 的 ComboBox 用代码改选中项时只发 currentTextChanged
         box.currentTextChanged.connect(lambda text: on_change(items.index(text)))
         self.layout_.addWidget(box)
+        box.title = label
         return box
 
     def conditions(self, title, rows, facts):

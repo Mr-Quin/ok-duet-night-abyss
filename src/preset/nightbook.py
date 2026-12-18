@@ -1,8 +1,11 @@
-"""自动夜航手册的块：进关卡刷若干局、等委托密函轮换、密函用完时跳过或报错、打完领奖。"""
+"""自动夜航手册的块：进关卡刷若干局、没有委托或密函用完时跳过、打完领奖。
+
+等委托密函轮换、跳过之后做什么，交给流程：先检查委托密函或等到有无尽委托，再跑这个预设。
+"""
 import time
 from dataclasses import dataclass, field
 
-from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered, World
+from src.nav import Letter, Mission, NavError, Nightbook, NoLetters, NoSuchEntry, NotOffered
 from src.nav import screens as S
 from src.nav import text_zh as T
 from src.run.loop import Job, JobStopped, UnsupportedMission, outcome_text
@@ -14,9 +17,6 @@ BOOK_LEVELS = S.LEVELS
 MODE = '扼守/无尽'
 ANY_COLUMN = '任意'
 LETTER_MODES = {'任意': T.ENDLESS, '扼守': MODE, '探险': '探险/无尽'}
-# 委托密函整点轮换，多等一分钟免得赶在换好之前
-LETTER_ROTATION = 3600
-ROTATION_GRACE = 60
 
 SIGNATURE = Signature([
     Param("来源", SOURCES[0], "选择从哪里进：夜航手册的某一行、委托页的「扼守/无尽」，或委托密函里的无尽委托",
@@ -24,11 +24,10 @@ SIGNATURE = Signature([
     Param("等级", f"Lv.{BOOK_LEVELS[1]}", "选「委托 扼守」时只有 Lv.40 到 Lv.80",
           options=tuple(f"Lv.{lv}" for lv in BOOK_LEVELS)),
     Param("第几个", 1, "夜航手册当前等级里从上往下第几行"),
-    Param("密函", T.LETTER_COLUMNS[0], "进哪一栏的委托密函；「任意」选还有密函且有这个委托的第一栏，密函每小时轮换",
+    Param("密函", T.LETTER_COLUMNS[0], "进哪一栏的委托密函；「任意」选还有密函且有这个委托的第一栏。"
+          "密函用完或这一栏现在没有要找的委托时跳过；要等整点轮换，在流程里这一步前面加等待",
           options=tuple(T.LETTER_COLUMNS) + (ANY_COLUMN,)),
     Param("密函委托", "任意", "同一栏里有几个无尽委托时选哪个；「任意」选最上面的一个", options=tuple(LETTER_MODES)),
-    Param("没有密函就跳过", False, "密函用完或暂时没有要找的委托时，不算失败；结束这个任务，流程继续下一步"),
-    Param("等委托最多几小时", 0, "没有要找的委托时，回大世界等整点轮换，最多等这么多小时；0 为不等"),
     Param("每局轮次", 3, "每局打几轮后结算。大于 1 时开游戏自动轮次；为 1 时关掉，打完第一轮就撤离"),
     Param("刷几次", 0, "一共打几局，打完回大世界；0 为不限"),
     Param("打完领奖", True, "领历练、协会、吟游诗集带红点的奖励：每局打完后领（最多每半小时一次），全部打完再领一次"),
@@ -46,7 +45,6 @@ class Run:
     clock: object = time.time
     sleep: object = time.sleep
     why: str = ''
-    not_offered: object = None
     started: float = field(default=None)
     played: list = field(default_factory=list)
     facts: dict = field(default_factory=dict)
@@ -108,8 +106,6 @@ def summarize(settings):
     """这些设置会去打什么、打多少，一行说完。"""
     job = job_from(settings)
     text = f"{describe(job.target)}，每局 {job.rounds} 轮，" + (f"打 {job.runs} 局" if job.runs else "一直打")
-    if isinstance(job.target, Letter) and settings.get("没有密函就跳过"):
-        text += "，没有就跳过"
     return text
 
 
@@ -120,7 +116,9 @@ def play(run, 中途领奖=True):
         run.played.append(loop)
         loop.run()
     except NotOffered as e:
-        run.not_offered = e
+        run.why = (f"委托密函「{e.column or ANY_COLUMN}」栏现在没有{letter_name(e.mode)}（当前有 {e.offered}），"
+                   f"密函每小时轮换，稍后再试")
+        run.facts.update({ENDLESS: '否', LETTERS_LEFT: '是' if e.offered else '否'})
         return '没有委托'
     except NoLetters as e:
         run.why = f"委托密函{e}"
@@ -143,29 +141,7 @@ def play(run, 中途领奖=True):
     return '打完'
 
 
-def wait_for_rotation(run, 最多几小时=0):
-    e = run.not_offered
-    deadline = run.started + 3600 * int(最多几小时 or 0)
-    wait = LETTER_ROTATION - run.clock() % LETTER_ROTATION + ROTATION_GRACE
-    # 没有一栏还有密函时，轮换了也进不去
-    if e.offered and run.clock() + wait <= deadline:
-        run.checkpoint('letters-wait', f"委托密函现在没有{letter_name(e.mode)}（当前有 {e.offered}），"
-                                       f"等 {round(wait / 60)} 分钟轮换后再检查")
-        run.nav.go(World())
-        run.sleep(wait)
-        return '轮换了'
-    run.why = (f"委托密函「{e.column or ANY_COLUMN}」栏现在没有{letter_name(e.mode)}（当前有 {e.offered}），"
-               f"密函每小时轮换，稍后再试")
-    seen = {LETTERS_LEFT: '是' if e.offered else '否'}
-    if e.mode == T.ENDLESS and e.column is None:
-        seen[ENDLESS] = '否'
-    run.facts.update(seen)
-    return '等不到'
-
-
-def no_letters(run, 跳过=False):
-    if not 跳过:
-        return '不跳过'
+def no_letters(run):
     run.checkpoint('letters-skipped', f"{run.why}，已跳过")
     return '跳过'
 
@@ -176,4 +152,4 @@ def claim(run, 领=True):
     return '领完'
 
 
-KINDS = {'跑局': play, '等轮换': wait_for_rotation, '没有密函': no_letters, '领奖': claim}
+KINDS = {'跑局': play, '没有密函': no_letters, '领奖': claim}

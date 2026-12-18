@@ -2,6 +2,7 @@
 from src.nav import CommissionTab, MainMenu, NavError, World
 from src.nav import text_zh as T
 from src.nav.edges import letter_entries, letter_heads, letters_left
+from src.routine.checks import ANY
 from src.run.claims import MENU_TILES, PAGES, tile_has_dot
 from src.step.result import ENDLESS, LETTERS_LEFT, MENU_DOTS
 
@@ -13,13 +14,17 @@ def yes(flag):
     return '是' if flag else '否'
 
 
-def letter_facts(scr):
-    """委托密函页上还有密函的栏里有没有无尽委托、还有没有密函；栏位还没画出来时为 None。"""
+def letter_facts(scr, 密函=ANY, 密函委托=ANY):
+    """委托密函页上这一栏（「任意」时是所有栏）还有没有密函、还有密函的栏里有没有要找的无尽委托；
+    栏位还没画出来时为 None。"""
     heads = letter_heads(scr)
     if not heads:
         return None
+    if 密函 != ANY:
+        heads = {c: h for c, h in heads.items() if c == 密函}
+    mode = T.ENDLESS if 密函委托 == ANY else f'{密函委托}{T.ENDLESS}'
     open_heads = [h for h in heads.values() if letters_left(scr, h) != 0]
-    endless = any(T.ENDLESS in e['t'] for h in open_heads for e in letter_entries(scr, h))
+    endless = any(mode in e['t'] for h in open_heads for e in letter_entries(scr, h))
     return {ENDLESS: yes(endless), LETTERS_LEFT: yes(open_heads)}
 
 
@@ -40,12 +45,12 @@ class Game:
         self.clear_cursor()
         self.nav.go(World())
 
-    def letters(self):
-        """到委托密函页签读一遍，不进任何委托。"""
+    def letters(self, **args):
+        """到委托密函页签读一遍，不进任何委托。args 见 letter_facts。"""
         self.clear_cursor()
         self.nav.go(CommissionTab(T.TABS[2]))
         for _ in range(READ_TRIES):
-            facts = letter_facts(self.nav.b.read())
+            facts = letter_facts(self.nav.b.read(), **args)
             if facts is not None:
                 return facts
             self.nav.b.sleep(1)
