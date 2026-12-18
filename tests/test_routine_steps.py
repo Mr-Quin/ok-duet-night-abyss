@@ -104,6 +104,17 @@ class TestMigratedTask(unittest.TestCase):
             with self.subTest(overrides=overrides), self.assertRaisesRegex(StepError, text):
                 parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': overrides}), SPECS, PRESETS)
 
+    def test_settings_moved_into_the_routine_are_dropped(self):
+        for overrides in ({'没有密函就跳过': True}, {'没有密函就跳过': False}, {'等委托最多几小时': 0}):
+            with self.subTest(overrides=overrides):
+                parsed = parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': dict(overrides, 刷几次=1)},
+                                           {'preset': '刷魔之楔', 'overrides': overrides}), SPECS, PRESETS)
+                self.assertEqual(parsed, [PresetStep('自动夜航手册', {'刷几次': 1}), PresetStep('刷魔之楔', {})])
+
+    def test_waiting_inside_the_preset_now_has_to_be_a_routine_step(self):
+        with self.assertRaisesRegex(StepError, '第 1 步.*等到有无尽委托'):
+            parse_steps(steps({'task': 'AutoNightbookTask', 'overrides': {'等委托最多几小时': 2}}), SPECS, PRESETS)
+
     def test_without_the_preset_the_error_names_it(self):
         with self.assertRaisesRegex(StepError, '自动夜航手册'):
             parse_steps(steps({'task': 'AutoNightbookTask'}), SPECS, {})

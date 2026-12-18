@@ -74,7 +74,7 @@ class AutoNightbookTask(DNAOneTimeTask, CommissionsTask, BaseCombatTask):
             return RunLoop(self, self.nav, job, between_runs=between_runs, stops=(TaskDisabledException,),
                            settings=settings, checkpoint=checkpoint, info=info)
         return Engine(self.nav, loop, self.claim, checkpoint or (lambda slug, text: record(self, slug, text)),
-                      log=self.log_info, wait=self.sleep, prepare=prepare)
+                      log=self.log_info, prepare=prepare)
 
     def summary(self, settings):
         return summarize(settings)

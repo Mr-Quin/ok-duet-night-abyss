@@ -3,11 +3,11 @@
 存成 {'version': 2, 'steps': [...]}，每一项是下面一种：
   {'task': 任务类名, 'overrides': {设置名: 值}}
   {'preset': 预设名, 'overrides': {设置名: 值}}    用跑这个预设的任务跑预设，设置按那个任务的检查
-  {'check': 检查名}                             去游戏里看一眼，记下看到的事实；有哪些检查见 checks.py
+  {'check': 检查名, 'with': {设置名: 值}}          去游戏里看一眼，记下看到的事实；有哪些检查、收哪些设置见 checks.py
   {'wait': {'minutes': 分钟}}                   回大世界等一段时间
-  {'wait': {'until': 条件, 'every': 分钟, 'most': 分钟}}
+  {'wait': {'until': 条件, 'every': 分钟, 'most': 分钟, 'with': {设置名: 值}}}
                                                 每隔 every 分钟（0 为每次整点轮换后）去看条件用到的检查，
-                                                条件满足就往下走，最多等 most 分钟
+                                                条件满足就往下走，最多等 most 分钟；with 交给那些检查
   {'loop': {'times': 次, 'hours': 小时, 'until_time': 'HH:MM', 'until': 条件}, 'steps': [...]}
                                                 重复里面的步骤，任一个结束条件满足就停
   {'if': 条件, 'then': '结束循环' | '下一轮' | '结束流程'}
@@ -20,7 +20,7 @@
 import re
 from dataclasses import dataclass, field
 
-from src.routine.checks import CHECKS, WRITER, probes_for
+from src.routine.checks import CHECKS, OWNER, WRITER, probes_for
 from src.step.params import ParamError, Signature
 from src.step.result import FACTS, RESULT, fact_text
 
@@ -28,6 +28,8 @@ VERSION = 2
 ALLOWED = ('AutoDailyClaimTask',)
 # 存下来的这些 task 步骤读出来就是对应的预设
 MIGRATED = {'AutoNightbookTask': '自动夜航手册'}
+# 这两项设置挪进了流程：没有委托或密函时预设总是跳过，要等轮换就在前面加一步等待。存下来的旧值读的时候扔掉
+RETIRED = {'没有密函就跳过', '等委托最多几小时'}
 BREAK, NEXT_ROUND, END = '结束循环', '下一轮', '结束流程'
 ACTIONS = (BREAK, NEXT_ROUND, END)
 MAX_LOOP_DEPTH = 2
@@ -73,6 +75,7 @@ class PresetStep:
 @dataclass(frozen=True)
 class Check:
     what: str = '委托密函'
+    args: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -81,6 +84,7 @@ class Wait:
     until: tuple = ()
     every: int = 0
     most: int = 0
+    args: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -109,11 +113,14 @@ def _dump(s):
     if isinstance(s, PresetStep):
         return {'preset': s.preset, 'overrides': dict(s.overrides)}
     if isinstance(s, Check):
-        return {'check': s.what}
+        return {'check': s.what, 'with': dict(s.args)} if s.args else {'check': s.what}
     if isinstance(s, Wait):
         if not s.until:
             return {'wait': {'minutes': s.minutes}}
-        return {'wait': {'until': _dump_cond(s.until), 'every': s.every, 'most': s.most}}
+        wait = {'until': _dump_cond(s.until), 'every': s.every, 'most': s.most}
+        if s.args:
+            wait['with'] = dict(s.args)
+        return {'wait': wait}
     if isinstance(s, Loop):
         ends = {'times': s.times, 'hours': s.hours, 'until_time': s.until_time, 'until': _dump_cond(s.until)}
         return {'loop': {k: v for k, v in ends.items() if v}, 'steps': [_dump(c) for c in s.steps]}
@@ -129,18 +136,23 @@ def _dump_cond(cond):
 def describe(s):
     """检查、等待、循环、「如果」的一行说明，编辑框的列表里用。"""
     if isinstance(s, Check):
-        return f'检查{s.what}'
+        return f'检查{s.what}' + (f'（{_args_text(s.args)}）' if s.args else '')
     if isinstance(s, Wait):
         if not s.until:
             return f'等待 {s.minutes} 分钟'
         every = f'每 {s.every} 分钟' if s.every else '每次轮换后'
-        return f'等到{_cond_text(s.until)}（{every}检查，最多等 {s.most} 分钟）'
+        args = f'{_args_text(s.args)}；' if s.args else ''
+        return f'等到{_cond_text(s.until)}（{args}{every}检查，最多等 {s.most} 分钟）'
     if isinstance(s, Loop):
         ends = [f'最多 {s.times} 次' if s.times else '', f'最多 {s.hours} 小时' if s.hours else '',
                 f'到 {s.until_time}' if s.until_time else '', _cond_text(s.until)]
         ends = [e for e in ends if e]
         return f'循环（{"，或".join(ends)}）' if ends else '循环（没有结束条件）'
     return f'如果{_cond_text(s.when)}，则{s.then or "："}'
+
+
+def _args_text(args):
+    return '，'.join(f'{k}：{v}' for k, v in args.items())
 
 
 def _cond_text(cond):
@@ -181,9 +193,10 @@ def _parse_item(label, item, known, depth):
     if 'preset' in item:
         return _parse_preset(where, item, known)
     if 'check' in item:
-        if item['check'] not in CHECKS:
-            raise StepError(f'{where}：检查 {item["check"]!r} 认不出，只能检查{"、".join(CHECKS)}')
-        return Check(item['check'])
+        what = item['check']
+        if what not in CHECKS:
+            raise StepError(f'{where}：检查 {what!r} 认不出，只能检查{"、".join(CHECKS)}')
+        return Check(what, _check_args(where, item.get('with'), [CHECKS[what]]))
     if 'wait' in item:
         return _parse_wait(where, item['wait'])
     if 'loop' in item:
@@ -221,7 +234,7 @@ def _parse_step(where, item, known):
     if name in MIGRATED:
         if MIGRATED[name] not in known.presets:
             raise StepError(f'{where}：{spec.title} 现在是预设 {MIGRATED[name]}，但找不到这个预设')
-        return PresetStep(MIGRATED[name], _overrides(where, item, spec))
+        return PresetStep(MIGRATED[name], _overrides(where, item, spec, RETIRED))
     if name not in ALLOWED:
         raise StepError(f'{where}：{spec.title} 还不支持放进流程')
     return Step(name, _overrides(where, item, spec))
@@ -235,16 +248,19 @@ def _parse_preset(where, item, known):
     spec = known.specs.get(preset.host)
     if spec is None:
         raise StepError(f'{where}：预设 {name} 由任务 {preset.host} 跑，但找不到这个任务')
-    return PresetStep(name, _overrides(where, item, spec))
+    return PresetStep(name, _overrides(where, item, spec, RETIRED))
 
 
-def _overrides(where, item, spec):
+def _overrides(where, item, spec, retired=()):
     overrides = item.get('overrides')
     if overrides is None:
         overrides = {}
     if not isinstance(overrides, dict):
         raise StepError(f'{where} {spec.title}：overrides 应为字典')
-    return {key: _check_value(where, spec, key, value) for key, value in overrides.items()}
+    if overrides.get('等委托最多几小时') and '等委托最多几小时' in retired:
+        raise StepError(f'{where} {spec.title}：「等委托最多几小时」挪进了流程；去掉这项设置，'
+                        f'在这一步前面加一步「等到有无尽委托」')
+    return {key: _check_value(where, spec, key, value) for key, value in overrides.items() if key not in retired}
 
 
 def _parse_wait(where, raw):
@@ -265,10 +281,30 @@ def _parse_wait(where, raw):
     if not most:
         raise StepError(f'{where}：等条件时要给最多等几分钟')
     every = _count(where, raw, 'every', '隔几分钟看一次')
-    still = [p.name for p in probes_for(name for name, _ in cond) if not p.rotates]
+    probes = probes_for(name for name, _ in cond)
+    still = [p.name for p in probes if not p.rotates]
     if not every and still:
         raise StepError(f'{where}：{"、".join(still)}不会整点轮换，要给隔几分钟看一次')
-    return Wait(until=cond, every=every, most=most)
+    return Wait(until=cond, every=every, most=most, args=_check_args(where, raw.get('with'), probes))
+
+
+def _check_args(where, raw, probes):
+    """检查的设置，每一项要属于 probes 里的一个检查。"""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise StepError(f'{where}：检查的设置应为字典')
+    args = {}
+    for key, value in raw.items():
+        owner = OWNER.get(key)
+        if owner not in probes:
+            names = '、'.join(p.name for p in probes)
+            raise StepError(f'{where}：检查{names}没有设置「{key}」')
+        try:
+            args[key] = owner.params.check_value(key, value)
+        except ParamError as e:
+            raise StepError(f'{where}：检查{owner.name}的「{key}」：{e}')
+    return args
 
 
 def _parse_loop(label, where, item, known, depth):

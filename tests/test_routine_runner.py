@@ -367,31 +367,21 @@ class TestNoLetters(unittest.TestCase):
             loop.return_value.run.side_effect = error
             return call_book(self.task)
 
-    def test_no_letters_fails_the_step(self):
-        with self.assertRaisesRegex(Exception, '密函用完了'):
-            self.run_book({}, NoLetters('角色'))
+    def test_no_letters_skips_the_step(self):
+        self.assertEqual(self.run_book({}, NoLetters('角色')).outcome, '跳过')
 
-    def test_no_letters_skips_the_step_when_asked(self):
-        self.assertEqual(self.run_book({'没有密函就跳过': True}, NoLetters('角色')).outcome, '跳过')
-
-    def test_nothing_offered_skips_the_step_when_asked(self):
-        self.assertEqual(self.run_book({'没有密函就跳过': True}, NotOffered(None, '/无尽', {})).outcome, '跳过')
+    def test_nothing_offered_skips_the_step(self):
+        self.assertEqual(self.run_book({}, NotOffered(None, '/无尽', {})).outcome, '跳过')
 
     def test_a_skip_tells_the_routine_what_it_saw(self):
-        skip = {'没有密函就跳过': True}
-        self.assertEqual(self.run_book(skip, NotOffered(None, '/无尽', {'武器': ['驱离']})).facts,
+        self.assertEqual(self.run_book({}, NotOffered(None, '/无尽', {'武器': ['驱离']})).facts,
                          {'有无尽委托': '否', '密函还有': '是'})
-        self.assertEqual(self.run_book(skip, NotOffered(None, '/无尽', {})).facts, {'有无尽委托': '否', '密函还有': '否'})
-        self.assertEqual(self.run_book(skip, NoLetters('角色')).facts, {'密函还有': '否'})
+        self.assertEqual(self.run_book({}, NotOffered(None, '/无尽', {})).facts, {'有无尽委托': '否', '密函还有': '否'})
+        self.assertEqual(self.run_book({}, NoLetters('角色')).facts, {'密函还有': '否'})
 
     def test_a_letter_run_tells_the_routine_letters_were_there(self):
         result = self.run_book({}, None)
         self.assertEqual((result.outcome, result.facts), ('跑了', {'有无尽委托': '是', '密函还有': '是'}))
-
-    def test_a_failure_still_tells_the_routine_what_it_saw(self):
-        with self.assertRaises(Failed) as raised:
-            self.run_book({}, NotOffered(None, '/无尽', {}))
-        self.assertEqual(raised.exception.facts, {'有无尽委托': '否', '密函还有': '否'})
 
 
 class TestDailyClaimResult(unittest.TestCase):
