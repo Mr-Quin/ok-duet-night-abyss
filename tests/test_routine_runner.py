@@ -190,6 +190,8 @@ class FakeRoutineTask(FakeRoutine):
         self.config = {'失败后继续': False, 'Exit After Task': config_exit}
         self.exit_after_task = exit_after
         self.executor = mock.Mock()
+        self.executor.device_manager.hwnd_window.exe_full_path = None
+        self.key_config = {}
         self._steps = (steps, tasks)
 
     def steps(self):
@@ -280,6 +282,16 @@ class TestRoutineTaskRun(unittest.TestCase):
             self.run_routine(task)
         task.executor.device_manager.stop_hwnd.assert_not_called()
         self.quit.assert_not_called()
+
+    def test_keys_that_differ_from_the_game_stop_before_any_step(self):
+        book = FakeChild('自动夜航手册')
+        task = FakeRoutineTask([Step('Book')], {'Book': book}, exit_after=True)
+        with mock.patch.object(R.bindings, 'check', return_value=['终结技：游戏里是 2，ok-dna 设的是 4']), \
+                self.assertRaisesRegex(Exception, '终结技'):
+            self.run_routine(task)
+        self.assertEqual(book.seen, [])
+        self.assertEqual(self.evidence.slugs, ['keys'])
+        task.executor.device_manager.stop_hwnd.assert_called_once()
 
     def test_stop_does_not_close_the_game(self):
         def stop():
