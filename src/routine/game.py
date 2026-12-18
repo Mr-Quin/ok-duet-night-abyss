@@ -23,8 +23,10 @@ def letter_facts(scr):
 
 
 class Game:
-    def __init__(self, make_nav):
+    def __init__(self, make_nav, clear_cursor=lambda: None):
         self.make_nav = make_nav
+        # 点击是发给窗口的消息，真鼠标不跟着动；它停在委托卡片上时，游戏不认对页签的点击
+        self.clear_cursor = clear_cursor
         self._nav = None
 
     @property
@@ -34,10 +36,12 @@ class Game:
         return self._nav
 
     def world(self):
+        self.clear_cursor()
         self.nav.go(World())
 
     def letters(self):
         """到委托密函页签读一遍，不进任何委托。"""
+        self.clear_cursor()
         self.nav.go(CommissionTab(T.TABS[2]))
         for _ in range(READ_TRIES):
             facts = letter_facts(self.nav.b.read())

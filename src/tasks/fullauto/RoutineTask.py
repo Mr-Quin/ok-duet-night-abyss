@@ -79,7 +79,8 @@ class RoutineTask(BaseDNATask):
                 self.close_if_exit()
             raise Exception(f"启动时停止：{e}")
         checkpoint(self, 'ready', "游戏可操作，开始跑流程")
-        game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH))
+        game = Game(lambda: Nav(OkScriptDevice(self), log=self.log_info, cache_path=CACHE_PATH),
+                    clear_cursor=lambda: self.rel_move_if_in_win(0.95, 0.6))
         try:
             results = run_steps(self, steps, tasks, keep_going=self.config.get("失败后继续", False), game=game,
                                 stops=(TaskDisabledException, FinishedException), presets=self.presets())
