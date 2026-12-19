@@ -162,18 +162,20 @@ class SliderBackend(FakeBackend):
 
 
 class ElementBackend(FakeBackend):
-    """开始界面的敌人属性那一排：选中的图标是亮的，点一个就选中它（stuck=True 时点了没反应）。"""
+    """开始界面的敌人属性那一排：选中的图标衬着彩色的圆，点一个就选中它（stuck=True 时点了没反应）。"""
 
-    def __init__(self, selected, label=True, stuck=False):
+    def __init__(self, selected, row=True, stuck=False):
         super().__init__()
-        self.selected, self.label, self.stuck = selected, label, stuck
+        self.selected, self.row, self.stuck = selected, row, stuck
 
     def read(self):
         img = np.zeros((720, 1280, 3), np.uint8)
-        x = S.ELEMENT_XS[T.ELEMENTS.index(self.selected)]
-        img[int((S.ELEMENT_Y - 0.02) * 720):int((S.ELEMENT_Y + 0.02) * 720), int((x - 0.012) * 1280):int((x + 0.012) * 1280)] = 200
-        texts = [(T.START[0], 0.85, 0.9)] + ([(T.ELEMENT_LABEL, 0.64, 0.79)] if self.label else [])
-        return Screen(img, [{'t': t, 'x': x, 'y': y} for t, x, y in texts])
+        if self.row:
+            x = S.ELEMENT_XS[T.ELEMENTS.index(self.selected)]
+            # 深紫色：灰度只有 100 左右，但红蓝通道过 150
+            img[int((S.ELEMENT_Y - 0.015) * 720):int((S.ELEMENT_Y + 0.015) * 720),
+                int((x - 0.01) * 1280):int((x + 0.01) * 1280)] = (200, 40, 160)
+        return Screen(img, [{'t': T.START[0], 'x': 0.85, 'y': 0.9}])
 
     def click(self, x, y):
         super().click(x, y)
@@ -196,7 +198,7 @@ class TestEnemyElement(unittest.TestCase):
 
     def test_a_start_screen_without_the_picker_is_an_error(self):
         with self.assertRaises(NavError):
-            Nav(ElementBackend('雷', label=False)).set_element('雷')
+            Nav(ElementBackend('雷', row=False)).set_element('雷')
 
     def test_a_tap_the_game_ignores_gives_up_after_a_few_tries(self):
         backend = ElementBackend('水', stuck=True)

@@ -35,7 +35,6 @@ CONTINUE = '继续挑战'
 AUTO_RUNNING = '轮次中'
 AUTO_LABEL = '自动轮次'
 AUTO_ROUNDS = r'轮次\s*(\d+)\s*/\s*99'
-ELEMENT_LABEL = '选择敌人元素属性'
 # 开始界面那一排敌人属性图标，从左到右
 ELEMENTS = ('水', '火', '风', '雷', '光', '暗')
 GIVE_UP = '放弃挑战'
