@@ -21,8 +21,6 @@ STEER = 0.03
 # 距离这么久没变小就当作被挡住了
 STUCK_SECONDS = 2.5
 MAX_JUMPS = 2
-# 跳不过去时往旁边绕：先左后右轮流，每次比上次多横移这么多秒
-SIDESTEP_SECONDS = 1.0
 # 冲刺实测最快约 9 米/秒；距离一下子少得比这还多是 OCR 读错了（比如把 35 读成 3）
 MAX_SPEED = 15
 # 离目标比走到过的最近处还远这么多，多半是掉下去了，接着朝标记走只会撞墙
@@ -85,10 +83,10 @@ class MarkerWalk:
             self.dev.sleep(0.2)
         return None
 
-    def run(self, seen, timeout=30, arrive=ARRIVED_METRES, sidesteps=0):
+    def run(self, seen, timeout=30, arrive=ARRIVED_METRES):
         """从 wait_for_marker() 看到标记的位置出发走到目标点；走到返回 True，被挡住、标记丢失或超时返回 False。
 
-        sidesteps：跳了还过不去时最多往旁边绕几次，0 就直接放弃。再调一次会接着记在同一条时间线上。
+        再调一次会接着记在同一条时间线上。
         """
         dev = self.dev
         dev.log(f"按标记走，剩余 {seen[1]} 米")
@@ -103,7 +101,7 @@ class MarkerWalk:
             dev.sleep(DODGE_DELAY)
             self.record({'down': dodge})
             dev.key_down(dodge)
-            lost_since, best, best_at, jumps, far, swerves = None, None, self.clock(), 0, 0, 0
+            lost_since, best, best_at, jumps, far = None, None, self.clock(), 0, 0
             last_x = seen[0]
             last_metres, last_at = seen[1], self.clock()
             while self.clock() - t0 < timeout:
@@ -145,17 +143,6 @@ class MarkerWalk:
                 if metres is not None and (best is None or metres < best):
                     best, best_at = metres, self.clock()
                 elif self.clock() - best_at > STUCK_SECONDS:
-                    if jumps >= MAX_JUMPS and swerves < sidesteps:
-                        side = 'a' if swerves % 2 == 0 else 'd'
-                        swerves += 1
-                        hold = SIDESTEP_SECONDS * swerves
-                        dev.log(f"被挡住，往{'左' if side == 'a' else '右'}绕 {hold:.0f} 秒")
-                        self.record({'down': side})
-                        dev.key(side, hold=hold)
-                        self.record({'up': side})
-                        # 绕的时候离目标会先变远
-                        best, best_at, jumps = None, self.clock(), 0
-                        continue
                     if jumps >= MAX_JUMPS:
                         dev.log(f"被挡住，最近距离 {best} 米")
                         dev.snapshot("walk_blocked", frame)

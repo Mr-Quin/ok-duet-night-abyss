@@ -19,34 +19,20 @@ SERUM = '血清'
 # 标记显示 2 米时提示还没出来，要再往前挪一点
 ARRIVE_METRES = 2
 NUDGES = 12
-# 装置常在柱子、墙后面，直着走过不去
-SIDESTEPS = 4
-WALK_SECONDS = 60
-
-DODGE = 'dodge'
-# 探险只有这几张图，开局时标记落在画面上的位置（比例框）各不相同。认出来就复位（如果要）后按这串键
-# 走到装置前，比跟着标记走可靠得多；按键和时长取自 src/tasks/fullauto/AutoExploration_Fast.py。
-# ('down', 键) / ('up', 键) / ('tap', 键, 按住秒数, 之后等几秒) / ('wait', 秒)；DODGE 换成闪避键。
-# 按键是 None 的图走不到装置（高台那串键实测把人带远了，跟标记走也上不去），直接放弃换一局
-MAPS = {
-    '平地': ((0.44, 0.28, 0.49, 0.34), True, [
-        ('down', 'a'), ('wait', 0.1), ('tap', DODGE, 1.1, 0), ('up', 'a'), ('wait', 0.6)]),
-    '高台': ((0.29, 0.54, 0.34, 0.62), False, None),
-    '电梯': ((0.50, 0.69, 0.56, 0.77), True, [
-        ('down', 'a'), ('wait', 0.1), ('down', DODGE), ('wait', 0.8), ('tap', DODGE, 0.2, 0.8),
-        ('tap', DODGE, 0.2, 1.6), ('down', 's'), ('up', 'a'), ('wait', 0.3), ('tap', 'space', 0.1, 0.4),
-        ('tap', 'space', 0.1, 0.4), ('tap', 'space', 0.1, 0.7), ('up', DODGE), ('up', 's'), ('wait', 0.6)]),
-}
-# 这些按键是按着左 Alt 调出来的，照样按着
-FREE_CURSOR = 'lalt'
+# 探险只有三张图，开局时标记落在画面上的位置（比例框）各不相同。高台的装置在楼上，跟着标记走不上去，
+# 认出来就直接放弃换一局
+MAPS = {'平地': (0.44, 0.28, 0.49, 0.34), '高台': (0.29, 0.54, 0.34, 0.62), '电梯': (0.50, 0.69, 0.56, 0.77)}
+UNREACHABLE = ('高台',)
 
 
 def which_map(x, y):
     """开局时标记在 (x, y)（占画面宽高的比例）是哪张图，认不出时 None。"""
-    for name, ((x0, y0, x1, y1), _, _) in MAPS.items():
+    for name, (x0, y0, x1, y1) in MAPS.items():
         if x0 <= x <= x1 and y0 <= y <= y1:
             return name
     return None
+
+
 # 标记偏得比这还多时只转不走，边走边转会从装置旁边走过去
 TURN_ONLY = 0.3
 # 走路读错距离时会提前停下，标记还显示这么远就迈大步
@@ -75,52 +61,17 @@ class Exploration(Expulsion):
             kit.mission.give_up()
             return False
         name = which_map(0.5 + seen[0] / 2, walker.last_y)
-        if name is not None and MAPS[name][2] is None:
+        if name in UNREACHABLE:
             kit.log(f"探险地图「{name}」走不到装置，换一局")
             kit.mission.give_up()
             return False
-        if name is None:
-            walker.run(seen, timeout=WALK_SECONDS, arrive=ARRIVE_METRES, sidesteps=SIDESTEPS)
-        elif not self.follow(name):
-            kit.log("复位角色失败，放弃这一局")
-            kit.mission.give_up()
-            return False
+        walker.run(seen, arrive=ARRIVE_METRES)
         if not self.operate(walker):
             kit.log("没能操作装置，放弃这一局")
             kit.dev.snapshot("explore_operate_failed")
             kit.mission.give_up()
             return False
         self.restart_timer()
-        return True
-
-    def follow(self, name):
-        _, reset, script = MAPS[name]
-        kit, dev = self.kit, self.kit.dev
-        kit.log(f"探险地图「{name}」，按固定路线走到装置")
-        if reset and not kit.mission.reset_position():
-            return False
-        dodge = kit.keys['dodge']
-        held = set()
-        dev.key_down(FREE_CURSOR)
-        try:
-            for step in script:
-                op, args = step[0], [dodge if a == DODGE else a for a in step[1:]]
-                if op == 'down':
-                    dev.key_down(args[0])
-                    held.add(args[0])
-                elif op == 'up':
-                    dev.key_up(args[0])
-                    held.discard(args[0])
-                elif op == 'tap':
-                    dev.key(args[0], hold=args[1])
-                    held.discard(args[0])
-                    dev.sleep(args[2])
-                else:
-                    dev.sleep(args[0])
-        finally:
-            for key in held:
-                dev.key_up(key)
-            dev.key_up(FREE_CURSOR)
         return True
 
     def walker(self):
@@ -138,8 +89,14 @@ class Exploration(Expulsion):
                 dev.sleep(0.2)
                 if abs(seen[0]) > TURN_ONLY:
                     continue
-            far = seen and seen[1] is not None and seen[1] > FAR_METRES
-            dev.key('w', hold=0.8 if far else 0.25)
+            if seen and seen[1] is not None and seen[1] > FAR_METRES:
+                # 还远时多半是被台阶、矮墙挡住了，边跳边走
+                dev.key_down('w')
+                dev.key('space', hold=0.1)
+                dev.sleep(0.7)
+                dev.key_up('w')
+            else:
+                dev.key('w', hold=0.25)
             dev.sleep(0.3)
         else:
             return False

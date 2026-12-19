@@ -49,28 +49,17 @@ class SpawnWalker(FakeWalker):
 
 class TestKnownMaps(unittest.TestCase):
 
-    def begin(self, x, y, resets=True):
+    def begin(self, x, y):
         kit = FakeKit({X.PROMPT_BOX: [X.PROMPT], X.QUICK_SOLVE_BOX: [X.QUICK_SOLVE, ''], X.SOLVED_BOX: ['']})
-        kit.mission.resets = resets
         explore = X.Exploration(kit)
         walker = SpawnWalker(x, y)
         explore.walker = lambda: walker
         return kit, walker, explore.begin()
 
-    def test_the_ground_map_resets_then_plays_its_keys(self):
+    def test_the_ground_map_follows_the_marker(self):
         kit, walker, ok = self.begin(-0.07, 0.306)
         self.assertTrue(ok)
-        self.assertFalse(walker.walked)
-        self.assertEqual(kit.mission.reset_count, 1)
-        self.assertEqual(kit.dev.keys[0], kit.keys['dodge'])
-
-    def test_every_held_key_is_let_go(self):
-        kit, walker, ok = self.begin(0.05, 0.73)
-        self.assertTrue(ok)
-        self.assertEqual(kit.dev.held[0], ('down', X.FREE_CURSOR))
-        downs = [k for op, k in kit.dev.held if op == 'down']
-        ups = [k for op, k in kit.dev.held if op == 'up']
-        self.assertEqual(sorted(set(downs)), sorted(set(ups)))
+        self.assertTrue(walker.walked)
 
     def test_the_platform_map_is_given_up_for_another_layout(self):
         kit, walker, ok = self.begin(-0.378, 0.579)
@@ -78,14 +67,9 @@ class TestKnownMaps(unittest.TestCase):
         self.assertTrue(kit.mission.gave_up)
         self.assertFalse(walker.walked)
 
-    def test_an_unknown_spawn_falls_back_to_following_the_marker(self):
+    def test_an_unknown_spawn_follows_the_marker(self):
         kit, walker, ok = self.begin(0.3, 0.45)
         self.assertTrue(walker.walked)
-
-    def test_a_failed_reset_gives_the_run_up(self):
-        kit, walker, ok = self.begin(-0.07, 0.306, resets=False)
-        self.assertFalse(ok)
-        self.assertTrue(kit.mission.gave_up)
 
 
 class TestOperate(unittest.TestCase):
@@ -106,6 +90,12 @@ class TestOperate(unittest.TestCase):
         kit = FakeKit({X.PROMPT_BOX: ['操作装置']})
         self.assertFalse(X.Exploration(kit).operate(FakeWalker()))
         self.assertEqual(kit.dev.keys, ['w'] * X.NUDGES)
+
+    def test_jumps_while_stepping_toward_a_device_that_is_still_far(self):
+        kit = FakeKit({X.PROMPT_BOX: ['', X.PROMPT], X.QUICK_SOLVE_BOX: ['', X.QUICK_SOLVE, ''], X.SOLVED_BOX: ['']})
+        self.assertTrue(X.Exploration(kit).operate(FakeWalker([(0.0, 12)])))
+        self.assertEqual(kit.dev.keys[:2], ['space', 'g'])
+        self.assertEqual(kit.dev.held, [('down', 'w'), ('up', 'w')])
 
     def test_turns_to_a_device_beside_the_character_before_stepping(self):
         kit = FakeKit({X.PROMPT_BOX: ['', '', X.PROMPT], X.QUICK_SOLVE_BOX: ['', X.QUICK_SOLVE, ''],
