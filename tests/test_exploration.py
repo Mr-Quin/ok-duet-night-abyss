@@ -64,14 +64,19 @@ class TestKnownMaps(unittest.TestCase):
         self.assertEqual(kit.mission.reset_count, 1)
         self.assertEqual(kit.dev.keys[0], kit.keys['dodge'])
 
-    def test_the_platform_map_plays_its_keys_from_the_spawn(self):
-        kit, walker, ok = self.begin(-0.378, 0.579)
+    def test_every_held_key_is_let_go(self):
+        kit, walker, ok = self.begin(0.05, 0.73)
         self.assertTrue(ok)
-        self.assertEqual(kit.mission.reset_count, 0)
         self.assertEqual(kit.dev.held[0], ('down', X.FREE_CURSOR))
         downs = [k for op, k in kit.dev.held if op == 'down']
         ups = [k for op, k in kit.dev.held if op == 'up']
         self.assertEqual(sorted(set(downs)), sorted(set(ups)))
+
+    def test_the_platform_map_is_given_up_for_another_layout(self):
+        kit, walker, ok = self.begin(-0.378, 0.579)
+        self.assertFalse(ok)
+        self.assertTrue(kit.mission.gave_up)
+        self.assertFalse(walker.walked)
 
     def test_an_unknown_spawn_falls_back_to_following_the_marker(self):
         kit, walker, ok = self.begin(0.3, 0.45)

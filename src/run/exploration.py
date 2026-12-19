@@ -26,15 +26,12 @@ WALK_SECONDS = 60
 DODGE = 'dodge'
 # 探险只有这几张图，开局时标记落在画面上的位置（比例框）各不相同。认出来就复位（如果要）后按这串键
 # 走到装置前，比跟着标记走可靠得多；按键和时长取自 src/tasks/fullauto/AutoExploration_Fast.py。
-# ('down', 键) / ('up', 键) / ('tap', 键, 按住秒数, 之后等几秒) / ('wait', 秒)；DODGE 换成闪避键
+# ('down', 键) / ('up', 键) / ('tap', 键, 按住秒数, 之后等几秒) / ('wait', 秒)；DODGE 换成闪避键。
+# 按键是 None 的图走不到装置（高台那串键实测把人带远了，跟标记走也上不去），直接放弃换一局
 MAPS = {
     '平地': ((0.44, 0.28, 0.49, 0.34), True, [
         ('down', 'a'), ('wait', 0.1), ('tap', DODGE, 1.1, 0), ('up', 'a'), ('wait', 0.6)]),
-    '高台': ((0.29, 0.54, 0.34, 0.62), False, [
-        ('down', 'w'), ('wait', 0.1), ('down', DODGE), ('wait', 1.2), ('tap', DODGE, 0.2, 0.3),
-        ('down', DODGE), ('wait', 0.1), ('down', 'a'), ('wait', 0.1), ('tap', 'space', 0.1, 0.1),
-        ('tap', DODGE, 0.2, 0.3), ('tap', 'space', 0.1, 0.7), ('up', DODGE), ('up', 'w'), ('wait', 0.1),
-        ('up', 'a'), ('wait', 0.6)]),
+    '高台': ((0.29, 0.54, 0.34, 0.62), False, None),
     '电梯': ((0.50, 0.69, 0.56, 0.77), True, [
         ('down', 'a'), ('wait', 0.1), ('down', DODGE), ('wait', 0.8), ('tap', DODGE, 0.2, 0.8),
         ('tap', DODGE, 0.2, 1.6), ('down', 's'), ('up', 'a'), ('wait', 0.3), ('tap', 'space', 0.1, 0.4),
@@ -78,6 +75,10 @@ class Exploration(Expulsion):
             kit.mission.give_up()
             return False
         name = which_map(0.5 + seen[0] / 2, walker.last_y)
+        if name is not None and MAPS[name][2] is None:
+            kit.log(f"探险地图「{name}」走不到装置，换一局")
+            kit.mission.give_up()
+            return False
         if name is None:
             walker.run(seen, timeout=WALK_SECONDS, arrive=ARRIVE_METRES, sidesteps=SIDESTEPS)
         elif not self.follow(name):
