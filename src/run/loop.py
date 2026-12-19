@@ -202,10 +202,11 @@ class RunLoop:
         self.live = False
         # 打完过轮次的局奖励已经到手，只有一轮都没打完就放弃的才算连续失败
         self.give_ups = 0 if self.rounds_seen else self.give_ups + 1
-        if self.give_ups >= MAX_GIVE_UPS:
+        allowed = getattr(self.behaviour, 'max_give_ups', MAX_GIVE_UPS)
+        if self.give_ups >= allowed:
             raise GaveUpTooOften(f"连续放弃 {self.give_ups} 局，先停止")
         self.give_ups_since_result += 1
-        if self.give_ups_since_result >= MAX_GIVE_UPS_WITHOUT_RESULT:
+        if self.give_ups_since_result >= max(allowed, MAX_GIVE_UPS_WITHOUT_RESULT):
             raise GaveUpTooOften(f"上次结算后已放弃 {self.give_ups_since_result} 局，先停止")
         # 放弃后回到手册或大世界，不会回开始界面，等加载完就重新进关卡
         def left():

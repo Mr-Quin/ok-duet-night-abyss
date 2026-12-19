@@ -31,6 +31,8 @@ FAR_METRES = 4
 class Exploration(Expulsion):
     names = ('探险',)
     result_each_round = False
+    # 每局的地图都是新拼的，这局走不到装置，下一局多半换了个能走到的布局
+    max_give_ups = 8
 
     def begin(self):
         kit = self.kit

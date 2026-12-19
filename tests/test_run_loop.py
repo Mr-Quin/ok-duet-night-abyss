@@ -251,6 +251,13 @@ class TestRunLoop(unittest.TestCase):
             run([O.IN_RUN, O.START] * 3 + [O.IN_RUN, O.RESULT], L.Job('target', rounds=1, runs=1),
                 begins=[False] * L.MAX_GIVE_UPS)
 
+    def test_a_mission_can_allow_more_give_ups_in_a_row(self):
+        patient = behaviour('扼守', begins=[False] * L.MAX_GIVE_UPS)
+        patient.max_give_ups = L.MAX_GIVE_UPS + 2
+        script = [O.IN_RUN, O.START] * L.MAX_GIVE_UPS + [O.IN_RUN, O.ROUND_DIALOG, O.RESULT]
+        _, _, loop, _, _ = run(script, L.Job('target', rounds=1, runs=1), behaviours=(patient,))
+        self.assertEqual(loop.runs_done, 1)
+
     def test_giving_up_after_finished_rounds_does_not_count_toward_stopping(self):
         script = [O.IN_RUN, O.ROUND_DIALOG, O.IN_RUN, O.START] * L.MAX_GIVE_UPS + [O.IN_RUN, O.ROUND_DIALOG, O.RESULT]
         _, _, loop, _, _ = run(script, L.Job('target', rounds=2, runs=1), ticks=[False] * L.MAX_GIVE_UPS)
