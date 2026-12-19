@@ -173,7 +173,7 @@ def selected_element(scr):
     """开始界面选中的敌人属性；没有这一排或看不出选了哪个时是 None。
 
     选中的图标衬着实心的彩色圆，没选中的只是细线条。灰度分不开（选中的雷是深紫色，和别的格一样暗），
-    所以看每格里 RGB 最大值过 150 的像素占比：实测选中的在 0.2 以上，其余不到 0.03。
+    所以看每格里 RGB 最大值过 150 的像素占比：实测选中的在 0.2 以上，其余多在 0.03 以下，背后有光时到 0.05。
     上面那行「选择敌人元素属性」的字太小，实机 OCR 经常读不出来，不拿它判断。
     """
     H, W = scr.img.shape[:2]
@@ -183,7 +183,7 @@ def selected_element(scr):
         lit.append(float((cell.max(axis=2) > 150).mean()) if cell.size else 0.0)
     best = max(range(len(lit)), key=lit.__getitem__)
     rest = max(v for k, v in enumerate(lit) if k != best)
-    return T.ELEMENTS[best] if lit[best] > 0.1 and rest < 0.06 else None
+    return T.ELEMENTS[best] if lit[best] > 0.1 and lit[best] > 3 * rest else None
 
 
 

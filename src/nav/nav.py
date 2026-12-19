@@ -16,6 +16,8 @@ from src.nav.graph import NavError
 from src.nav.navigator import Navigator
 
 CACHE_PATH = os.path.join('configs', 'nav_cache.json')
+ELEMENT_TAPS = 4
+ELEMENT_MISSES = 8
 
 
 @dataclass
@@ -61,17 +63,29 @@ class Nav:
         self.b.settle(before)
 
     def set_element(self, name):
-        """在开始界面选好敌人属性并读回确认；它决定这一局掉哪种属性的材料。"""
-        for _ in range(4):
+        """在开始界面选好敌人属性并读回确认；它决定这一局掉哪种属性的材料。
+
+        刚打完一局回到开始界面时，那一排要过几秒才读得出来，所以读不出时先等一等。
+        """
+        taps = misses = 0
+        while True:
             state = self.where()
             now = state.info.get('element')
-            if state.screen != 'start' or now is None:
+            if state.screen != 'start':
                 raise NavError('「%s」界面上没有敌人属性可选' % state.screen)
             if now == name:
                 return
+            if now is None:
+                misses += 1
+                if misses > ELEMENT_MISSES:
+                    raise NavError('开始界面上读不出选中的敌人属性')
+                self.b.sleep(0.5)
+                continue
+            if taps == ELEMENT_TAPS:
+                raise NavError('没能把敌人属性设为 %s' % name)
+            taps += 1
             self.log('  敌人属性 %s -> %s' % (now, name))
             self.tap(S.ELEMENT_XS[T.ELEMENTS.index(name)], S.ELEMENT_Y)
-        raise NavError('没能把敌人属性设为 %s' % name)
 
     def set_auto_rounds(self, n):
         """在开始界面把自动轮次关掉（n=0）或打开并设成 n，并读回确认。

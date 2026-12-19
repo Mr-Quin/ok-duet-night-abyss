@@ -164,13 +164,20 @@ class SliderBackend(FakeBackend):
 class ElementBackend(FakeBackend):
     """开始界面的敌人属性那一排：选中的图标衬着彩色的圆，点一个就选中它（stuck=True 时点了没反应）。"""
 
-    def __init__(self, selected, row=True, stuck=False):
+    def __init__(self, selected, row=True, stuck=False, hidden=0, glare=None):
         super().__init__()
-        self.selected, self.row, self.stuck = selected, row, stuck
+        self.selected, self.row, self.stuck, self.hidden, self.glare = selected, row, stuck, hidden, glare
 
     def read(self):
         img = np.zeros((720, 1280, 3), np.uint8)
-        if self.row:
+        if self.hidden:
+            self.hidden -= 1
+        elif self.row:
+            if self.glare:
+                # 背后有光时没选中的格里也有亮像素，这里约占一成
+                g = S.ELEMENT_XS[T.ELEMENTS.index(self.glare)]
+                img[int((S.ELEMENT_Y - 0.003) * 720):int((S.ELEMENT_Y + 0.003) * 720),
+                    int((g - 0.01) * 1280):int((g + 0.01) * 1280)] = 255
             x = S.ELEMENT_XS[T.ELEMENTS.index(self.selected)]
             # 深紫色：灰度只有 100 左右，但红蓝通道过 150
             img[int((S.ELEMENT_Y - 0.015) * 720):int((S.ELEMENT_Y + 0.015) * 720),
@@ -199,6 +206,16 @@ class TestEnemyElement(unittest.TestCase):
     def test_a_start_screen_without_the_picker_is_an_error(self):
         with self.assertRaises(NavError):
             Nav(ElementBackend('雷', row=False)).set_element('雷')
+
+    def test_a_row_that_is_still_fading_in_is_waited_for(self):
+        backend = ElementBackend('水', hidden=3)
+        Nav(backend).set_element('雷')
+        self.assertEqual(backend.selected, '雷')
+
+    def test_glare_behind_another_icon_does_not_hide_the_chosen_one(self):
+        backend = ElementBackend('风', glare='水')
+        Nav(backend).set_element('雷')
+        self.assertEqual(backend.selected, '雷')
 
     def test_a_tap_the_game_ignores_gives_up_after_a_few_tries(self):
         backend = ElementBackend('水', stuck=True)
