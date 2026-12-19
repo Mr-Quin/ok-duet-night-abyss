@@ -182,4 +182,6 @@ class MarkerWalk:
         self.dev.turn(dx, 0)
 
     def record(self, step):
+        if self.t0 is None:
+            self.t0 = self.clock()
         self.steps.append(dict(step, t=round(self.clock() - self.t0, 3)))

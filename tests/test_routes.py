@@ -134,6 +134,11 @@ class TestMarkerWalk(unittest.TestCase):
         self.assertTrue(ScriptedWalk(FakeDevice(), [(0.0, 5), None]).run((0.0, 9), arrive=2))
         self.assertFalse(ScriptedWalk(FakeDevice(), [(0.0, 20), None]).run((0.0, 25)))
 
+    def test_turning_before_any_walk_starts_the_timeline(self):
+        walker = MW.MarkerWalk(FakeDevice(), 'lshift', clock=lambda: 5.0)
+        walker.face(0.2)
+        self.assertEqual(walker.steps, [{'turn': [67, 0], 't': 0.0}])
+
     def test_the_walk_is_recorded_as_a_replayable_timeline(self):
         walker = ScriptedWalk(FakeDevice(), [(0.3, 40), (0.0, 5)])
         walker.run((0.3, 40))
