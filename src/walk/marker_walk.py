@@ -27,6 +27,9 @@ MAX_SPEED = 15
 FALL_METRES = 12
 MAX_METRES = 500
 DODGE_DELAY = 0.1
+# 左上角小地图和任务栏占的范围
+HUD_RIGHT = 0.16
+HUD_BOTTOM = 0.36
 
 
 class MarkerWalk:
@@ -43,13 +46,16 @@ class MarkerWalk:
         """(标记相对中央的水平偏移 [-1, 1], 距离米数或 None)，看不到标记时返回 None。"""
         H, W = frame.shape[:2]
         s = W / TEMPLATE_WIDTH
-        y0, y1, x0 = int(0.08 * H), int(0.78 * H), int(0.2 * W)
+        y0, y1, x0 = int(0.08 * H), int(0.78 * H), 0
         roi = frame[y0:y1, x0:]
         best = (-1.0, None)
         # 距离越远标记越小
         for scale in (0.6, 0.8, 1.0):
             t = cv2.resize(self.template, None, fx=scale * s, fy=scale * s, interpolation=cv2.INTER_AREA)
             res = cv2.matchTemplate(roi, t, cv2.TM_CCOEFF_NORMED)
+            # 左上角任务栏里也有一个一样的菱形；只排除这一块，装置在身侧时标记会落到画面最左边
+            th, tw = t.shape[:2]
+            res[:max(0, int(HUD_BOTTOM * H) - y0 - th // 2), :max(0, int(HUD_RIGHT * W) - x0 - tw // 2)] = -1
             _, score, _, loc = cv2.minMaxLoc(res)
             if score > best[0]:
                 best = (score, (loc[0] + t.shape[1] // 2 + x0, loc[1] + t.shape[0] // 2 + y0))

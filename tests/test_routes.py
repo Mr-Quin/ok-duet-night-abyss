@@ -52,6 +52,31 @@ class ScriptedWalk(MW.MarkerWalk):
         return self.seen.pop(0) if len(self.seen) > 1 else self.seen[0]
 
 
+class OcrlessDevice(FakeDevice):
+    def ocr(self, img, threshold=0.5):
+        return []
+
+
+class TestFindMarker(unittest.TestCase):
+    """真的跑模板匹配：把标记贴到一张黑图上。"""
+
+    def frame_with_marker(self, x, y):
+        frame = np.zeros((1440, 2560, 3), np.uint8)
+        t = cv2.imread(MW.TEMPLATE)
+        h, w = t.shape[:2]
+        cx, cy = int(x * 2560), int(y * 1440)
+        frame[cy - h // 2:cy - h // 2 + h, cx - w // 2:cx - w // 2 + w] = t
+        return frame
+
+    def test_a_marker_at_the_far_left_is_still_seen(self):
+        seen = MW.MarkerWalk(OcrlessDevice(), 'lshift').find(self.frame_with_marker(0.1, 0.53))
+        self.assertIsNotNone(seen)
+        self.assertAlmostEqual(seen[0], -0.8, delta=0.02)
+
+    def test_the_diamond_in_the_task_list_is_not_a_marker(self):
+        self.assertIsNone(MW.MarkerWalk(OcrlessDevice(), 'lshift').find(self.frame_with_marker(0.03, 0.31)))
+
+
 class TestMarkerWalk(unittest.TestCase):
 
     def test_turns_toward_the_marker_and_stops_on_arrival(self):
