@@ -93,6 +93,19 @@ class TestMarkerWalk(unittest.TestCase):
         self.assertEqual(task.actions.count(('key', 'space')), MW.MAX_JUMPS)
         self.assertEqual(task.actions[-2:], [('up', 'lshift'), ('up', 'w')])
 
+    def test_sidesteps_left_then_right_when_jumping_does_not_help(self):
+        task = FakeDevice()
+        self.assertFalse(ScriptedWalk(task, [(0.0, 11)]).run((0.0, 11), timeout=120, sidesteps=3))
+        sides = [a[1] for a in task.actions if a[0] == 'key' and a[1] in 'ad']
+        self.assertEqual(sides, ['a', 'd', 'a'])
+        self.assertEqual(task.actions.count(('key', 'space')), MW.MAX_JUMPS * 4)
+
+    def test_getting_around_the_obstacle_reaches_the_target(self):
+        task = FakeDevice()
+        walker = ScriptedWalk(task, [(0.0, 11)] * 12 + [(0.0, 14), (0.0, 8), (0.0, 2)])
+        self.assertTrue(walker.run((0.0, 11), timeout=120, arrive=2, sidesteps=4))
+        self.assertIn(('key', 'a'), task.actions)
+
     def test_a_distance_that_drops_impossibly_fast_is_not_an_arrival(self):
         task = FakeDevice()
         walker = ScriptedWalk(task, [(0.0, 3), (0.0, 30), (0.0, 26), (0.0, 5)])

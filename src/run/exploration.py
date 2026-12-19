@@ -19,6 +19,9 @@ SERUM = '血清'
 # 标记显示 2 米时提示还没出来，要再往前挪一点
 ARRIVE_METRES = 2
 NUDGES = 12
+# 装置常在柱子、墙后面，直着走过不去
+SIDESTEPS = 4
+WALK_SECONDS = 60
 # 标记偏得比这还多时只转不走，边走边转会从装置旁边走过去
 TURN_ONLY = 0.3
 # 走路读错距离时会提前停下，标记还显示这么远就迈大步
@@ -44,7 +47,7 @@ class Exploration(Expulsion):
             kit.log("没找到装置标记，放弃这一局")
             kit.mission.give_up()
             return False
-        walker.run(seen, arrive=ARRIVE_METRES)
+        walker.run(seen, timeout=WALK_SECONDS, arrive=ARRIVE_METRES, sidesteps=SIDESTEPS)
         if not self.operate(walker):
             kit.log("没能操作装置，放弃这一局")
             kit.dev.snapshot("explore_operate_failed")
