@@ -34,6 +34,55 @@ class TestBegin(unittest.TestCase):
         self.assertTrue(kit.mission.gave_up)
 
 
+class SpawnWalker(FakeWalker):
+    def __init__(self, x, y):
+        super().__init__([(x, 40)])
+        self.last_y = y
+        self.walked = False
+
+    def wait_for_marker(self, timeout):
+        return self.find(None)
+
+    def run(self, *args, **kwargs):
+        self.walked = True
+
+
+class TestKnownMaps(unittest.TestCase):
+
+    def begin(self, x, y, resets=True):
+        kit = FakeKit({X.PROMPT_BOX: [X.PROMPT], X.QUICK_SOLVE_BOX: [X.QUICK_SOLVE, ''], X.SOLVED_BOX: ['']})
+        kit.mission.resets = resets
+        explore = X.Exploration(kit)
+        walker = SpawnWalker(x, y)
+        explore.walker = lambda: walker
+        return kit, walker, explore.begin()
+
+    def test_the_ground_map_resets_then_plays_its_keys(self):
+        kit, walker, ok = self.begin(-0.07, 0.306)
+        self.assertTrue(ok)
+        self.assertFalse(walker.walked)
+        self.assertEqual(kit.mission.reset_count, 1)
+        self.assertEqual(kit.dev.keys[0], kit.keys['dodge'])
+
+    def test_the_platform_map_plays_its_keys_from_the_spawn(self):
+        kit, walker, ok = self.begin(-0.378, 0.579)
+        self.assertTrue(ok)
+        self.assertEqual(kit.mission.reset_count, 0)
+        self.assertEqual(kit.dev.held[0], ('down', X.FREE_CURSOR))
+        downs = [k for op, k in kit.dev.held if op == 'down']
+        ups = [k for op, k in kit.dev.held if op == 'up']
+        self.assertEqual(sorted(set(downs)), sorted(set(ups)))
+
+    def test_an_unknown_spawn_falls_back_to_following_the_marker(self):
+        kit, walker, ok = self.begin(0.3, 0.45)
+        self.assertTrue(walker.walked)
+
+    def test_a_failed_reset_gives_the_run_up(self):
+        kit, walker, ok = self.begin(-0.07, 0.306, resets=False)
+        self.assertFalse(ok)
+        self.assertTrue(kit.mission.gave_up)
+
+
 class TestOperate(unittest.TestCase):
 
     def test_interacts_then_quick_solves(self):
