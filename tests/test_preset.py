@@ -374,6 +374,11 @@ class TestSummary(unittest.TestCase):
                          '委托「扼守/无尽」Lv.70，每局 3 轮，一直打')
 
 
+    def test_an_element(self):
+        settings = {'来源': '委托 探险', '等级': 'Lv.70', '敌人属性': '雷', '每局轮次': 20, '刷几次': 1}
+        self.assertEqual(B.summarize(settings), '委托「探险/无尽」Lv.70，敌人属性雷，每局 20 轮，打 1 局')
+
+
 class TestJobFromSettings(unittest.TestCase):
 
     def test_each_source(self):
@@ -381,6 +386,16 @@ class TestJobFromSettings(unittest.TestCase):
         self.assertEqual(B.job_from({'来源': '委托 扼守', '等级': 'Lv.60'}).target, Mission(B.MODE, lv=60))
         self.assertEqual(B.job_from({'来源': '委托密函', '密函': '任意', '密函委托': '探险'}).target,
                          Letter('探险/无尽', column=None))
+
+    def test_exploration_from_the_commission_page_with_an_element(self):
+        job = B.job_from({'来源': '委托 探险', '等级': 'Lv.70', '敌人属性': '雷'})
+        self.assertEqual((job.target, job.element), (Mission('探险/无尽', lv=70), '雷'))
+
+    def test_keeping_the_element_or_coming_another_way_picks_none(self):
+        self.assertIsNone(B.job_from({'来源': '委托 扼守', '等级': 'Lv.60', '敌人属性': '不改'}).element)
+        self.assertIsNone(B.job_from({'来源': '委托 扼守', '等级': 'Lv.60'}).element)
+        self.assertIsNone(B.job_from({'来源': '夜航手册', '敌人属性': '雷'}).element)
+        self.assertIsNone(B.job_from({'来源': '委托密函', '敌人属性': '雷'}).element)
 
     def test_rounds_and_runs(self):
         job = B.job_from({'每局轮次': 0, '刷几次': 4})

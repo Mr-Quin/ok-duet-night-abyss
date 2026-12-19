@@ -76,6 +76,9 @@ class FakeNav:
         return type('State', (), {'screen': 'start', 'info': {'mode': self.mode},
                                   'in_run': self.in_run})()
 
+    def set_element(self, name):
+        self.calls.append(('element', name))
+
     def set_auto_rounds(self, n):
         self.calls.append(('auto', n))
 
@@ -174,6 +177,14 @@ class TestRunLoop(unittest.TestCase):
         self.assertEqual(nav.calls[1], ('auto', 0))
         self.assertEqual(nav.calls[-1][0], 'go')
         self.assertEqual(defence.log.count('begin'), 2)
+
+    def test_the_enemy_element_is_chosen_before_the_rounds(self):
+        _, nav, _, _, _ = run([O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=1, element='雷'))
+        self.assertEqual(nav.calls[1:3], [('element', '雷'), ('auto', 0)])
+
+    def test_no_element_leaves_the_picker_alone(self):
+        _, nav, _, _, _ = run([O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=1, runs=1))
+        self.assertNotIn('element', [c[0] for c in nav.calls])
 
     def test_hands_off_waits_for_the_game_then_retreats_from_a_stuck_dialog(self):
         task, nav, loop, _, _ = run([O.IN_RUN, O.ROUND_DIALOG, O.RESULT], L.Job('target', rounds=3, runs=1), hold=120)

@@ -67,6 +67,11 @@ AUTO_MIN_X, AUTO_MINUS_X, AUTO_PLUS_X, AUTO_MAX_X = 0.612, 0.648, 0.919, 0.955
 AUTO_SLIDER_X, AUTO_SLIDER_STEP = 0.674, 0.00225
 
 
+# 开始界面右下角那一排敌人属性图标的中心
+ELEMENT_XS = (0.638, 0.697, 0.756, 0.816, 0.875, 0.934)
+ELEMENT_Y = 0.853
+
+
 def auto_slider_x(rounds):
     return AUTO_SLIDER_X + (rounds - 1) * AUTO_SLIDER_STEP
 
@@ -161,7 +166,20 @@ def start_info(scr):
                if i['x'] < 0.08 and 0.18 < i['y'] < 0.6 and not re.search(r'\d', i['t'])]
     column = next((i['t'] for i in items if 0.6 < i['x'] < 0.68 and 0.83 < i['y'] < 0.88), None)
     return {'via': via, 'mode': title, 'lv': selected, 'tiers': tiers, 'entries': entries, 'column': column,
-            **auto_round_info(scr)}
+            'element': selected_element(scr), **auto_round_info(scr)}
+
+
+def selected_element(scr):
+    """开始界面选中的敌人属性；没有这一排或看不出选了哪个时是 None。
+
+    选中的图标衬着亮的圆底，实测亮度在 120 上下，其余是暗底上的线条，不到 50。
+    """
+    if not scr.first(T.ELEMENT_LABEL, (0.5, 0.75, 0.8, 0.82)):
+        return None
+    lum = [scr.brightness(x - 0.014, ELEMENT_Y - 0.022, x + 0.014, ELEMENT_Y + 0.022) for x in ELEMENT_XS]
+    ranked = sorted(range(len(lum)), key=lambda k: -lum[k])
+    return T.ELEMENTS[ranked[0]] if lum[ranked[0]] > lum[ranked[1]] + 40 else None
+
 
 
 def auto_round_info(scr):

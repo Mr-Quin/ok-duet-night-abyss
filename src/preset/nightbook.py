@@ -11,17 +11,21 @@ from src.run.loop import Job, JobStopped, UnsupportedMission, outcome_text
 from src.step.params import Param, Signature
 from src.step.result import ENDLESS, LETTERS_LEFT
 
-SOURCES = ["夜航手册", "委托 扼守", "委托密函"]
+SOURCES = BOOK, HOLD, EXPLORE, LETTERS = ("夜航手册", "委托 扼守", "委托 探险", "委托密函")
 BOOK_LEVELS = S.LEVELS
 MODE = '扼守/无尽'
+MISSIONS = {HOLD: MODE, EXPLORE: '探险/无尽'}
+KEEP = '不改'
 ANY_COLUMN = '任意'
 LETTER_MODES = {'任意': T.ENDLESS, '扼守': MODE, '探险': '探险/无尽'}
 
 SIGNATURE = Signature([
-    Param("来源", SOURCES[0], "选择从哪里进：夜航手册的某一行、委托页的「扼守/无尽」，或委托密函里的无尽委托",
+    Param("来源", BOOK, "选择从哪里进：夜航手册的某一行、委托页的「扼守/无尽」或「探险/无尽」，或委托密函里的无尽委托",
           options=tuple(SOURCES)),
-    Param("等级", f"Lv.{BOOK_LEVELS[1]}", "选「委托 扼守」时只有 Lv.40 到 Lv.80",
+    Param("等级", f"Lv.{BOOK_LEVELS[1]}", "「委托 扼守」只有 Lv.40 到 Lv.80，「委托 探险」只有 Lv.20 到 Lv.70 的整十级",
           options=tuple(f"Lv.{lv}" for lv in BOOK_LEVELS)),
+    Param("敌人属性", KEEP, "从委托页进时选的敌人属性，决定掉哪种属性的突破材料；「不改」照游戏里现在选的",
+          options=(KEEP,) + T.ELEMENTS),
     Param("第几个", 1, "夜航手册当前等级里从上往下第几行"),
     Param("密函", T.LETTER_COLUMNS[0], "进哪一栏的委托密函；「任意」选还有密函且有这个委托的第一栏。"
           "密函用完或这一栏现在没有要找的委托时跳过；要等整点轮换，在流程里这一步前面加等待",
@@ -59,15 +63,19 @@ def job_from(settings):
     level = int(str(settings.get("等级", BOOK_LEVELS[1])).replace("Lv.", ""))
     rounds = min(99, max(1, int(settings.get("每局轮次", 3) or 1)))
     runs = int(settings.get("刷几次", 0) or 0)
-    if settings.get("来源") == SOURCES[1]:
-        target = Mission(MODE, lv=level)
-    elif settings.get("来源") == SOURCES[2]:
+    source = settings.get("来源")
+    element = None
+    if source in MISSIONS:
+        target = Mission(MISSIONS[source], lv=level)
+        element = settings.get("敌人属性", KEEP)
+        element = None if element == KEEP else element
+    elif source == LETTERS:
         mode = LETTER_MODES.get(settings.get("密函委托"), T.ENDLESS)
         column = settings.get("密函", T.LETTER_COLUMNS[0])
         target = Letter(mode, column=None if column == ANY_COLUMN else column)
     else:
         target = Nightbook(level, max(1, int(settings.get("第几个", 1) or 1)) - 1)
-    return Job(target, rounds=rounds, runs=runs)
+    return Job(target, rounds=rounds, runs=runs, element=element)
 
 
 def start(engine, settings):
@@ -79,7 +87,7 @@ def start(engine, settings):
 
 def facts(settings):
     """只有委托密函会写这两条事实。"""
-    return (ENDLESS, LETTERS_LEFT) if settings.get('来源') == SOURCES[2] else ()
+    return (ENDLESS, LETTERS_LEFT) if settings.get('来源') == LETTERS else ()
 
 
 def letter_name(mode):
@@ -97,7 +105,8 @@ def describe(target):
 def summarize(settings):
     """这些设置会去打什么、打多少，一行说完。"""
     job = job_from(settings)
-    text = f"{describe(job.target)}，每局 {job.rounds} 轮，" + (f"打 {job.runs} 局" if job.runs else "一直打")
+    text = describe(job.target) + (f"，敌人属性{job.element}" if job.element else "")
+    text += f"，每局 {job.rounds} 轮，" + (f"打 {job.runs} 局" if job.runs else "一直打")
     return text
 
 

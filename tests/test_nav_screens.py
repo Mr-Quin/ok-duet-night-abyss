@@ -95,6 +95,18 @@ PHASES = {
 }
 
 
+class TestStartElement(TaskTestCase):
+    task_class = AutoDefence
+
+    config = config
+
+    def test_the_chosen_enemy_element(self):
+        self.set_image(IMAGES + 'start_screen_explore_attr.png')
+        scr = OkScriptDevice(self.task).read()
+        screen, info = S.classify(scr, S.load_atlas())
+        self.assertEqual((screen, info.get('element')), ('start', '水'))
+
+
 # 截图是游戏画面，不进公开仓库，只在本地有
 @unittest.skipUnless(os.path.isdir(NAV), '没有 tests/images/nav/ 截图')
 class TestNavScreens(TaskTestCase):

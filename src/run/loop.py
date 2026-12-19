@@ -5,6 +5,7 @@
 """
 import time
 from dataclasses import dataclass
+from typing import Optional
 
 from src.device.okscript import OkScriptDevice
 from src.nav import NavError, NoLetters, NoSuchEntry, NotOffered, World
@@ -60,6 +61,7 @@ class Job:
     target: object
     rounds: int = 1
     runs: int = 0
+    element: Optional[str] = None
 
 
 def task_keys(task):
@@ -127,6 +129,8 @@ class RunLoop:
             raise UnsupportedMission(self.mode)
         if type(self.behaviour) is not kind:
             self.behaviour = kind(self.kit)
+        if self.job.element:
+            self.nav.set_element(self.job.element)
         self.hands_off = self.job.rounds > 1
         # 自动轮次 N 是打完第一轮后再自动继续 N 次，弹窗上 N/N 时还会继续一轮，所以一局一共 N+1 轮；0 是关掉
         self.nav.set_auto_rounds(self.job.rounds - 1 if self.hands_off else 0)

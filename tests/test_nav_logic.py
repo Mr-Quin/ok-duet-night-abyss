@@ -161,6 +161,50 @@ class SliderBackend(FakeBackend):
             self.rounds = round((x - S.AUTO_SLIDER_X) / S.AUTO_SLIDER_STEP) + 1 + self.miss
 
 
+class ElementBackend(FakeBackend):
+    """开始界面的敌人属性那一排：选中的图标是亮的，点一个就选中它（stuck=True 时点了没反应）。"""
+
+    def __init__(self, selected, label=True, stuck=False):
+        super().__init__()
+        self.selected, self.label, self.stuck = selected, label, stuck
+
+    def read(self):
+        img = np.zeros((720, 1280, 3), np.uint8)
+        x = S.ELEMENT_XS[T.ELEMENTS.index(self.selected)]
+        img[int((S.ELEMENT_Y - 0.02) * 720):int((S.ELEMENT_Y + 0.02) * 720), int((x - 0.012) * 1280):int((x + 0.012) * 1280)] = 200
+        texts = [(T.START[0], 0.85, 0.9)] + ([(T.ELEMENT_LABEL, 0.64, 0.79)] if self.label else [])
+        return Screen(img, [{'t': t, 'x': x, 'y': y} for t, x, y in texts])
+
+    def click(self, x, y):
+        super().click(x, y)
+        if y == S.ELEMENT_Y and x in S.ELEMENT_XS and not self.stuck:
+            self.selected = T.ELEMENTS[S.ELEMENT_XS.index(x)]
+
+
+class TestEnemyElement(unittest.TestCase):
+
+    def test_the_wanted_icon_is_tapped_and_read_back(self):
+        backend = ElementBackend('水')
+        Nav(backend).set_element('雷')
+        self.assertEqual(backend.selected, '雷')
+        self.assertEqual(backend.actions, [('click', S.ELEMENT_XS[3], S.ELEMENT_Y)])
+
+    def test_an_element_already_chosen_is_left_alone(self):
+        backend = ElementBackend('雷')
+        Nav(backend).set_element('雷')
+        self.assertEqual(backend.actions, [])
+
+    def test_a_start_screen_without_the_picker_is_an_error(self):
+        with self.assertRaises(NavError):
+            Nav(ElementBackend('雷', label=False)).set_element('雷')
+
+    def test_a_tap_the_game_ignores_gives_up_after_a_few_tries(self):
+        backend = ElementBackend('水', stuck=True)
+        with self.assertRaises(NavError):
+            Nav(backend).set_element('雷')
+        self.assertEqual(len(backend.actions), 4)
+
+
 class TestAutoRounds(unittest.TestCase):
 
     def test_far_target_is_tapped_on_the_track_then_corrected_with_buttons(self):

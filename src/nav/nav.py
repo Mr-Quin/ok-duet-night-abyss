@@ -11,6 +11,7 @@ import os
 from dataclasses import dataclass, field
 
 from src.nav import screens as S
+from src.nav import text_zh as T
 from src.nav.graph import NavError
 from src.nav.navigator import Navigator
 
@@ -58,6 +59,19 @@ class Nav:
         before = self.b.thumb()
         self.b.click(x, y)
         self.b.settle(before)
+
+    def set_element(self, name):
+        """在开始界面选好敌人属性并读回确认；它决定这一局掉哪种属性的材料。"""
+        for _ in range(4):
+            state = self.where()
+            now = state.info.get('element')
+            if state.screen != 'start' or now is None:
+                raise NavError('「%s」界面上没有敌人属性可选' % state.screen)
+            if now == name:
+                return
+            self.log('  敌人属性 %s -> %s' % (now, name))
+            self.tap(S.ELEMENT_XS[T.ELEMENTS.index(name)], S.ELEMENT_Y)
+        raise NavError('没能把敌人属性设为 %s' % name)
 
     def set_auto_rounds(self, n):
         """在开始界面把自动轮次关掉（n=0）或打开并设成 n，并读回确认。
