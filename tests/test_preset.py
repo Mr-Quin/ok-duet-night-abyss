@@ -116,7 +116,7 @@ class TestCatalog(unittest.TestCase):
 
     def test_the_nightbook_parameters_keep_their_defaults(self):
         self.assertEqual(B.SIGNATURE.defaults(), {
-            '来源': '夜航手册', '等级': 'Lv.30', '第几个': 1, '密函': T.LETTER_COLUMNS[0], '密函委托': '任意',
+            '来源': '夜航手册', '等级': 'Lv.30', '敌人属性': '不改', '第几个': 1, '密函': T.LETTER_COLUMNS[0], '密函委托': '任意',
             '每局轮次': 3, '刷几次': 0, '打完领奖': True})
 
     def test_the_nightbook_preset_only_plays_and_claims(self):
